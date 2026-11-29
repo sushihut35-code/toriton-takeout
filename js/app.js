@@ -350,8 +350,31 @@ function labelFromIso(iso) {
 
 function renderSlots() {
   const sel = $('pickup-select');
-  sel.innerHTML = getSlots()
-    .map((d) => `<option value="${d.toISOString()}">${slotLabel(d)}</option>`)
+  const slots = getSlots();
+  const WD = ['日', '月', '火', '水', '木', '金', '土'];
+  const todayMid = startOfDay(new Date());
+
+  // 日付ごとにまとめて「日付の見出し→その中に時刻」の階層にする
+  const groups = [];
+  let cur = null;
+  for (const d of slots) {
+    const mid = startOfDay(d);
+    const key = mid.getTime();
+    if (!cur || cur.key !== key) {
+      const diff = Math.round((mid - todayMid) / 86400000);
+      const md = `${d.getMonth() + 1}/${d.getDate()}(${WD[d.getDay()]})`;
+      let label;
+      if (diff === 0) label = `本日 ${md}`;
+      else if (diff === 1) label = `明日 ${md}`;
+      else label = md;
+      if (diff > 0 && reservationDays.has(isoOfMid(mid))) label += ' ・予約';
+      cur = { key, label, options: [] };
+      groups.push(cur);
+    }
+    cur.options.push(`<option value="${d.toISOString()}">${hmLabel(d)}</option>`);
+  }
+  sel.innerHTML = groups
+    .map((g) => `<optgroup label="${g.label}">${g.options.join('')}</optgroup>`)
     .join('');
 }
 
