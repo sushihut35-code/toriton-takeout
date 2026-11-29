@@ -366,6 +366,19 @@ body {
   line-height: 1.5;
 }
 
+/* ── お知らせ帯(設定アプリで書いた最新一件) ── */
+.news-banner {
+  margin: 12px auto 0;
+  padding: 10px 14px;
+  background: #fff;
+  border: 2px solid #d96c2c;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.6;
+}
+
 /* ── ご注文のしかた(折りたたみ式・タップで開閉) ── */
 .howto {
   margin: 12px auto 0;

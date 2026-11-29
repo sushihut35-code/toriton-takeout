@@ -784,6 +784,29 @@ async function prefillCustomerInfo() {
   }
 }
 
+// 最新のお知らせをフォーム上部に表示(設定アプリで書いたもの・無ければ非表示)
+async function loadNews() {
+  if (!CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY || !window.supabase) return;
+  try {
+    const db = window.supabase.createClient(
+      CONFIG.SUPABASE_URL,
+      CONFIG.SUPABASE_ANON_KEY
+    );
+    const { data } = await db
+      .from('news')
+      .select('body')
+      .order('id', { ascending: false })
+      .limit(1);
+    if (data && data.length > 0) {
+      const el = $('news-banner');
+      el.textContent = '📣 ' + data[0].body;
+      el.hidden = false;
+    }
+  } catch (e) {
+    // 読めなければ表示しないだけ
+  }
+}
+
 (async function init() {
   await initLiff();
   await Promise.all([
@@ -791,6 +814,7 @@ async function prefillCustomerInfo() {
     loadHolidays(),
     loadSpecialHours(),
     loadReservations(),
+    loadNews(),
     loadMenu(),
     prefillCustomerInfo(),
   ]);

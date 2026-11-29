@@ -1,5 +1,6 @@
 // 鳥とん LINE自動応答 Webhook
 // 役割: お客がトークで送ったメッセージを判定して、自動で返す
+//   ・「お知らせ」等      → 最新のお知らせ+営業時間+定休日を応答(DBと同期)
 //   ・「メニュー」等      → メニューページ(写真つき・DBと同期)へ誘導
 //   ・「定休日/営業」等   → 営業カレンダーページ(ボード設定と同期)へ誘導
 //   ・注文控え(LIFF自動送信) → 無視(二重返信防止)
@@ -9,11 +10,14 @@
 //   LINE_CHANNEL_ACCESS_TOKEN  Messaging APIのチャネルアクセストークン(長期)
 //   LINE_CHANNEL_SECRET        チャネルシークレット(なりすまし防止の検証に使用)
 
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
 const TOKEN = Deno.env.get("LINE_CHANNEL_ACCESS_TOKEN") ?? "";
 const CHANNEL_SECRET = Deno.env.get("LINE_CHANNEL_SECRET") ?? "";
 
 const PHONE = "070-8953-7755";
 const HOURS = "15:00〜19:00";
+const WEEKDAY = ["日", "月", "火", "水", "木", "金", "土"];
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -60,6 +64,36 @@ async function replyMessage(replyToken: string, text: string) {
   if (!r.ok) {
     console.error("[webhook] reply失敗:", r.status, await r.text());
   }
+}
+
+// ── お知らせ+営業情報の応答(設定アプリで書いた内容・定休日と自動同期) ──
+async function newsText(): Promise<string> {
+  const db = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+  );
+  const [nRes, hRes] = await Promise.all([
+    db.from("news").select("body").order("id", { ascending: false }).limit(5),
+    db.from("shop_holidays").select("kind,day_of_week,holiday_date"),
+  ]);
+  const news = (nRes.data ?? []).map((r: any) => `・${String(r.body)}`);
+  const weekly = (hRes.data ?? [])
+    .filter((r: any) => r.kind === "weekly" && r.day_of_week != null)
+    .map((r: any) => WEEKDAY[Number(r.day_of_week)])
+    .join("・");
+  const dates = (hRes.data ?? [])
+    .filter((r: any) => r.kind === "date" && r.holiday_date)
+    .map((r: any) => String(r.holiday_date))
+    .sort();
+
+  let t = "📣 鳥とんからのお知らせ\n";
+  t += news.length > 0 ? news.join("\n") : "今のところ特にお知らせはありません";
+  t += `\n\n⏰ 営業時間 ${HOURS}`;
+  if (weekly) t += `\n🗓 毎週の定休日: ${weekly}曜日`;
+  if (dates.length > 0) t += `\n🌪 臨時休業: ${dates.join("・")}`;
+  t += `\n📅 営業カレンダー\nhttps://sushihut35-code.github.io/toriton-takeout/calendar.html`;
+  t += `\n\nご注文は下の「注文する」からどうぞ♡`;
+  return t;
 }
 
 // ── メニューの応答(写真つきページへ誘導。ページがDBと同期=常に最新) ──
@@ -114,7 +148,9 @@ Deno.serve(async (req) => {
     if (text.startsWith("ご注文ありがとうございます")) continue;
 
     try {
-      if (/メニュー|料理|品物|食べ物|何がある/.test(text)) {
+      if (/お知らせ|おしらせ|新着|ニュース|ニュース|最近/.test(text)) {
+        await replyMessage(ev.replyToken, await newsText());
+      } else if (/メニュー|料理|品物|食べ物|何がある/.test(text)) {
         await replyMessage(ev.replyToken, await menuText());
       } else if (/定休|休み|休業|営業|開いて|何時|close|open/i.test(text)) {
         await replyMessage(ev.replyToken, await holidayText());

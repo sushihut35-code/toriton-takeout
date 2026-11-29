@@ -14,6 +14,7 @@ let holidayWeekly = new Set();
 let holidayDates = new Set();
 let specialHours = new Map();
 let reservationDays = [];
+let newsItems = []; // お知らせ(新しい順)
 let menuItems = [];
 let menuEditingId = null;
 let refreshPending = false;
@@ -114,12 +115,13 @@ async function callAction(action, payload) {
 /* ── 設定データ読み込み ── */
 async function loadSettings() {
   const today = startOfToday().toISOString();
-  const [sRes, hRes, mRes, spRes, rRes] = await Promise.all([
+  const [sRes, hRes, mRes, spRes, rRes, nRes] = await Promise.all([
     db.from('pickup_slot_stops').select('slot_at').gte('slot_at', today),
     db.from('shop_holidays').select('kind,day_of_week,holiday_date'),
     db.from('menu_items').select('*').order('sort_no'),
     db.from('special_hours').select('*'),
     db.from('reservation_days').select('date'),
+    db.from('news').select('id,body').order('id', { ascending: false }).limit(5),
   ]);
   stops = new Set((sRes.data || []).map((r) => minuteKey(r.slot_at)));
   holidayWeekly = new Set();
@@ -140,6 +142,7 @@ async function loadSettings() {
     }
   });
   reservationDays = (rRes.data || []).map((r) => String(r.date));
+  newsItems = nRes.data || [];
   $('conn-status').textContent = '✓ 更新 ' + hmLabel(new Date());
 
   const safe = (name, fn) => {
@@ -153,7 +156,47 @@ async function loadSettings() {
   safe('slots', renderSlots);
   safe('holidays', renderHolidays);
   safe('reservations', renderReservations);
+  safe('news', renderNews);
   safe('menu', renderMenuPanel);
+}
+
+/* ── 📣 お知らせ管理 ── */
+function renderNews() {
+  $('news-summary').textContent = newsItems.length
+    ? `(${newsItems.length}件)`
+    : '';
+  $('news-list').innerHTML = newsItems.length
+    ? newsItems
+        .map(
+          (n) =>
+            `<div class="sh-row">${esc(n.body)} <button class="btn-shdel" data-newsdel="${n.id}" title="削除">🗑</button></div>`
+        )
+        .join('')
+    : '<div class="holiday-label">未設定(「お知らせ」と聞かれたら営業時間のみ返します)</div>';
+}
+
+async function addNews() {
+  const body = $('news-body').value.trim();
+  if (!body) {
+    alert('お知らせの内容を入力してください');
+    return;
+  }
+  const { ok, data } = await callAction('news_add', { body });
+  if (!ok) {
+    alert('お知らせの追加に失敗しました: ' + (data.error || 'エラー'));
+    return;
+  }
+  $('news-body').value = '';
+  refresh();
+}
+
+async function removeNews(id) {
+  const { ok, data } = await callAction('news_remove', { id });
+  if (!ok) {
+    alert('お知らせの削除に失敗しました: ' + (data.error || 'エラー'));
+    return;
+  }
+  refresh();
 }
 
 function refresh() {
@@ -601,7 +644,7 @@ async function uploadMenuPhoto(id, file) {
 /* ── イベント配線 ── */
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest(
-    '[data-slot],[data-cal],[data-calnav],[data-mtoggle],[data-medit],[data-mdel],[data-mphoto],[data-shdel],[data-resdel]'
+    '[data-slot],[data-cal],[data-calnav],[data-mtoggle],[data-medit],[data-mdel],[data-mphoto],[data-shdel],[data-resdel],[data-newsdel]'
   );
   if (!t) return;
   if (t.dataset.slot) toggleSlot(t.dataset.slot);
@@ -622,6 +665,7 @@ document.addEventListener('click', (ev) => {
   }
   if (t.dataset.shdel) deleteSpecialHours(t.dataset.shdel);
   if (t.dataset.resdel) removeReservation(t.dataset.resdel);
+  if (t.dataset.newsdel) removeNews(Number(t.dataset.newsdel));
 });
 $('menu-photo-input').addEventListener('change', (ev) => {
   const f = ev.target.files && ev.target.files[0];
@@ -629,6 +673,7 @@ $('menu-photo-input').addEventListener('change', (ev) => {
   ev.target.value = '';
 });
 $('open-now-btn').addEventListener('click', openNow);
+$('news-add-btn').addEventListener('click', addNews);
 $('res-add-btn').addEventListener('click', addReservation);
 $('sh-save-btn').addEventListener('click', saveSpecialHours);
 $('menu-save-btn').addEventListener('click', menuSave);

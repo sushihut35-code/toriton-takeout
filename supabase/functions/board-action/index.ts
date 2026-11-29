@@ -642,6 +642,24 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    // ── お知らせの管理(設定アプリから) ──
+    case "news_add": {
+      const body = String(payload.body ?? "").trim();
+      if (!body || body.length > 100) {
+        return json({ error: "bad payload" }, 400);
+      }
+      const { error } = await db.from("news").insert({ body });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
+    case "news_remove": {
+      const id = Number(payload.id);
+      const { error } = await db.from("news").delete().eq("id", id);
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
     // 時間帯ストップ解除
     case "slot_resume": {
       const slotAt = new Date(payload.slot_at);
