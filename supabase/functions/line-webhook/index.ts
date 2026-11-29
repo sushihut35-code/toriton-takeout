@@ -17,7 +17,6 @@ const CHANNEL_SECRET = Deno.env.get("LINE_CHANNEL_SECRET") ?? "";
 
 const PHONE = "070-8953-7755";
 const HOURS = "15:00〜19:00";
-const WEEKDAY = ["日", "月", "火", "水", "木", "金", "土"];
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -70,51 +69,27 @@ async function replyMessage(replyToken: string, text: string) {
   return replyMessages(replyToken, [{ type: "text", text }]);
 }
 
-// ── お知らせ+営業情報の応答(設定アプリで書いた内容・写真つき) ──
+// ── お知らせの応答(お知らせページへ誘導。最新の一件をちらっと添える) ──
 async function newsMessages(): Promise<any[]> {
   const db = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
   );
-  const [nRes, hRes] = await Promise.all([
-    db
-      .from("news")
-      .select("body,image_url")
-      .order("id", { ascending: false })
-      .limit(5),
-    db.from("shop_holidays").select("kind,day_of_week,holiday_date"),
-  ]);
-  const news = (nRes.data ?? []).map((r: any) => `・${String(r.body)}`);
-  const weekly = (hRes.data ?? [])
-    .filter((r: any) => r.kind === "weekly" && r.day_of_week != null)
-    .map((r: any) => WEEKDAY[Number(r.day_of_week)])
-    .join("・");
+  const { data } = await db
+    .from("news")
+    .select("body")
+    .order("id", { ascending: false })
+    .limit(1);
+  const latest = (data ?? [])[0];
 
-  let t = "📣 鳥とんからのお知らせ\n";
-  t += news.length > 0 ? news.join("\n") : "今のところ特にお知らせはありません";
-  t += `\n\n⏰ 営業時間 ${HOURS}`;
-  if (weekly) t += `\n🗓 毎週の定休日: ${weekly}曜日`;
-  t += `\n📅 休みの日・営業カレンダーはこちら\nhttps://sushihut35-code.github.io/toriton-takeout/calendar.html`;
-  t += `\n\nご注文は下の「注文する」からどうぞ♡`;
-
-  const messages: any[] = [];
-  // 写真つきお知らせがあれば、最新の1枚を先頭に添える(実在確認つき)
-  const withImg = (nRes.data ?? []).find((r: any) => r.image_url);
-  if (withImg) {
-    const url = String(withImg.image_url);
-    const exists = await fetch(url, { method: "HEAD" })
-      .then((r) => r.ok)
-      .catch(() => false);
-    if (exists) {
-      messages.push({
-        type: "image",
-        originalContentUrl: url,
-        previewImageUrl: url,
-      });
-    }
+  let t = "📣 鳥とんからのお知らせはこちら\n";
+  t += "https://sushihut35-code.github.io/toriton-takeout/news.html";
+  if (latest) {
+    const body = String(latest.body);
+    t += `\n\n最新: ${body.length > 40 ? body.slice(0, 40) + "…" : body}`;
   }
-  messages.push({ type: "text", text: t });
-  return messages;
+  t += `\n\nご注文は下の「注文する」からどうぞ♡`;
+  return [{ type: "text", text: t }];
 }
 
 // ── メニューの応答(写真つきページへ誘導。ページがDBと同期=常に最新) ──

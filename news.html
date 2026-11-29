@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>鳥とん お知らせ</title>
+<link rel="stylesheet" href="css/guide.css?v=7">
+<style>
+  .news-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 4px rgba(43, 33, 24, 0.08);
+  }
+  .news-card + .news-card { margin-top: 12px; }
+  .news-img {
+    width: 100%;
+    border-radius: 10px;
+    display: block;
+    margin-bottom: 10px;
+  }
+  .news-body {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.7;
+    word-break: break-word;
+  }
+  .news-date {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #8a7a66;
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+<header class="g-header">
+  <div class="g-logo">炭火焼 鳥とん</div>
+  <div class="g-sub">📣 お知らせ</div>
+</header>
+
+<main class="g-wrap" id="news-list">読み込み中…</main>
+
+<div class="g-order-bar">
+  <a class="g-order-btn" href="https://liff.line.me/2012786336-l5QRojPO">🍗 今すぐ注文する</a>
+</div>
+
+<script src="js/config.js?v=8"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/news-view.js?v=1"></script>
+</body>
+</html>
