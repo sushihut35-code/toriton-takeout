@@ -13,6 +13,8 @@ let holidayWeekly = new Set(); // 毎週の定休(0=日..6=土)
 let holidayDates = new Set(); // 臨時休業('YYYY-MM-DD')
 let specialHours = new Map(); // 特別営業時間 'YYYY-MM-DD' -> {open, close}
 let reservationDays = new Set(); // 予約受付日('YYYY-MM-DD'・店が繁忙期などに設定)
+let selectedDayKey = null;  // 選択中の日付(その日の0時のミリ秒)
+let selectedPickupIso = null; // 選択中の受取時刻(ISO)
 let MENU_ROWS = null; // Supabaseのメニュー管理データ(nullならmenu.jsの予備を使う)
 
 function isoOfMid(mid) {
@@ -349,13 +351,12 @@ function labelFromIso(iso) {
 }
 
 function renderSlots() {
-  const sel = $('pickup-select');
   const slots = getSlots();
   const WD = ['日', '月', '火', '水', '木', '金', '土'];
   const todayMid = startOfDay(new Date());
 
-  // 日付ごとにまとめて「日付の見出し→その中に時刻」の階層にする
-  const groups = [];
+  // 日付ごとにまとめる(日付ボタン→時刻ボタンの2段選択)
+  const byDay = [];
   let cur = null;
   for (const d of slots) {
     const mid = startOfDay(d);
@@ -367,15 +368,45 @@ function renderSlots() {
       if (diff === 0) label = `本日 ${md}`;
       else if (diff === 1) label = `明日 ${md}`;
       else label = md;
-      if (diff > 0 && reservationDays.has(isoOfMid(mid))) label += ' ・予約';
-      cur = { key, label, options: [] };
-      groups.push(cur);
+      if (diff > 0 && reservationDays.has(isoOfMid(mid))) label += '・予約';
+      cur = { key, label, times: [] };
+      byDay.push(cur);
     }
-    cur.options.push(`<option value="${d.toISOString()}">${hmLabel(d)}</option>`);
+    cur.times.push(d);
   }
-  sel.innerHTML = groups
-    .map((g) => `<optgroup label="${g.label}">${g.options.join('')}</optgroup>`)
-    .join('');
+
+  // 選択中の日付が無くなっていれば最初の日へ
+  if (!byDay.some((g) => g.key === selectedDayKey) && byDay.length > 0) {
+    selectedDayKey = byDay[0].key;
+  }
+  const day = byDay.find((g) => g.key === selectedDayKey);
+
+  $('slot-days').innerHTML =
+    byDay.length > 1
+      ? byDay
+          .map(
+            (g) =>
+              `<button type="button" class="slot-day${g.key === selectedDayKey ? ' is-on' : ''}" data-day="${g.key}">${g.label}</button>`
+          )
+          .join('')
+      : byDay.length === 1
+        ? `<span class="slot-day is-on">${byDay[0].label}</span>`
+        : '';
+
+  if (day) {
+    if (!day.times.some((t) => t.toISOString() === selectedPickupIso)) {
+      selectedPickupIso = day.times[0].toISOString();
+    }
+    $('slot-times').innerHTML = day.times
+      .map(
+        (t) =>
+          `<button type="button" class="slot-time${t.toISOString() === selectedPickupIso ? ' is-on' : ''}" data-time="${t.toISOString()}">${hmLabel(t)}</button>`
+      )
+      .join('');
+  } else {
+    selectedPickupIso = null;
+    $('slot-times').innerHTML = '<div class="slot-empty">選べる時間がありません</div>';
+  }
 }
 
 /* ============================================
@@ -560,6 +591,12 @@ async function submitOrder() {
     return;
   }
 
+  // 受取時刻の選択確認
+  if (!selectedPickupIso) {
+    alert('希望受取時間を選んでください');
+    return;
+  }
+
   // 電話番号チェック(ハイフン・空白は除いて9〜15桁)
   const phoneDigits = ($('phone-input').value || '').replace(/[\s\-()]/g, '');
   if (!/^\d{9,15}$/.test(phoneDigits)) {
@@ -591,13 +628,13 @@ async function submitOrder() {
       qty: i.qty,
     }));
     const total = cartTotal();
-    const pickupLabel = labelFromIso($('pickup-select').value);
+    const pickupLabel = labelFromIso(selectedPickupIso);
 
     const order = {
       line_user_id: profile.userId || '',
       customer_name: customerName,
       phone: $('phone-input').value.trim() || null,
-      pickup_at: new Date($('pickup-select').value).toISOString(),
+      pickup_at: new Date(selectedPickupIso).toISOString(),
       items,
       total,
     };
@@ -675,6 +712,21 @@ document.addEventListener('click', (ev) => {
   if (t.dataset.add) addToCart(t.dataset.add);
   if (t.dataset.inc) changeQty(t.dataset.inc, +1);
   if (t.dataset.dec) changeQty(t.dataset.dec, -1);
+});
+
+// 受取時間ピッカー(日付→時刻の2段選択)
+document.addEventListener('click', (ev) => {
+  const dayBtn = ev.target.closest('[data-day]');
+  if (dayBtn) {
+    selectedDayKey = Number(dayBtn.dataset.day);
+    renderSlots();
+    return;
+  }
+  const timeBtn = ev.target.closest('[data-time]');
+  if (timeBtn) {
+    selectedPickupIso = timeBtn.dataset.time;
+    renderSlots();
+  }
 });
 
 $('cart-bar-btn').addEventListener('click', openCart);

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>鳥とん 持ち帰り注文</title>
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <header class="header">
@@ -39,11 +39,14 @@
     <div class="sheet__handle"></div>
     <div class="sheet__title">ご注文内容の確認</div>
     <div id="cart-items"></div>
-    <label class="field">
+    <div class="field">
       <span class="field__label">希望受取時間</span>
-      <select id="pickup-select"></select>
-      <span class="field__help">※混雑時は前後のお時間をお願いする場合がございます</span>
-    </label>
+      <div class="slot-picker">
+        <div id="slot-days" class="slot-days"></div>
+        <div id="slot-times" class="slot-times"></div>
+      </div>
+      <span class="field__help">※日付を選んでから、時刻を選んでください</span>
+    </div>
     <label class="field">
       <span class="field__label">お名前（本名）</span>
       <input id="name-input" type="text" maxlength="30" placeholder="受取時にお伝えするお名前（本名）">
@@ -79,6 +82,6 @@
 <script src="js/menu.js?v=7"></script>
 <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/app.js?v=12"></script>
+<script src="js/app.js?v=13"></script>
 </body>
 </html>
