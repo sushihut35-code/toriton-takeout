@@ -81,17 +81,12 @@ async function newsText(): Promise<string> {
     .filter((r: any) => r.kind === "weekly" && r.day_of_week != null)
     .map((r: any) => WEEKDAY[Number(r.day_of_week)])
     .join("・");
-  const dates = (hRes.data ?? [])
-    .filter((r: any) => r.kind === "date" && r.holiday_date)
-    .map((r: any) => String(r.holiday_date))
-    .sort();
 
   let t = "📣 鳥とんからのお知らせ\n";
   t += news.length > 0 ? news.join("\n") : "今のところ特にお知らせはありません";
   t += `\n\n⏰ 営業時間 ${HOURS}`;
   if (weekly) t += `\n🗓 毎週の定休日: ${weekly}曜日`;
-  if (dates.length > 0) t += `\n🌪 臨時休業: ${dates.join("・")}`;
-  t += `\n📅 営業カレンダー\nhttps://sushihut35-code.github.io/toriton-takeout/calendar.html`;
+  t += `\n📅 休みの日・営業カレンダーはこちら\nhttps://sushihut35-code.github.io/toriton-takeout/calendar.html`;
   t += `\n\nご注文は下の「注文する」からどうぞ♡`;
   return t;
 }
