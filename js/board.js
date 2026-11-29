@@ -201,13 +201,21 @@ async function loadAll() {
     }
   });
   reservationDays = (rRes.data || []).map((r) => String(r.date));
-  renderOpenNow();
-  renderSlots();
-  renderHolidays();
-  renderReservations();
-  renderMenuPanel();
-  renderOrders();
-  checkNewArrivals();
+  // 描画は各パーツ独立に失敗させない(一つの虫が全体を道連れにしない)
+  const safe = (name, fn) => {
+    try {
+      fn();
+    } catch (e) {
+      console.error('[board] 描画エラー(' + name + '):', e);
+    }
+  };
+  safe('openNow', renderOpenNow);
+  safe('slots', renderSlots);
+  safe('holidays', renderHolidays);
+  safe('reservations', renderReservations);
+  safe('menu', renderMenuPanel);
+  safe('orders', renderOrders);
+  safe('chime', checkNewArrivals);
 }
 
 let refreshPending = false;
@@ -426,7 +434,7 @@ function renderMenuPanel() {
         .map(
           (r) => `
       <div class="menu-row ${r.available ? '' : 'menu-row--off'}">
-        <span class="menu-row__name">${esc(r.name)}${(r.options || [])
+        <span class="menu-row__name">${esc(r.name)}${(Array.isArray(r.options) ? r.options : [])
           .map((o) => `<div class="menu-row__opt">└ ${esc(o.name)} +¥${Number(o.price).toLocaleString()}</div>`)
           .join('')}</span>
         <span class="menu-row__price">¥${Number(r.price).toLocaleString()}</span>
