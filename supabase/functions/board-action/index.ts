@@ -539,6 +539,24 @@ Deno.serve(async (req) => {
       return json({ ok: true });
     }
 
+    // ── メニューの並べ替え(送られたid順に1〜で振り直す) ──
+    case "menu_reorder": {
+      const ids = Array.isArray(payload.ids)
+        ? payload.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+        : [];
+      if (ids.length === 0) {
+        return json({ error: "bad payload" }, 400);
+      }
+      for (let i = 0; i < ids.length; i++) {
+        const { error } = await db
+          .from("menu_items")
+          .update({ sort_no: i + 1 })
+          .eq("id", ids[i]);
+        if (error) return json({ error: error.message }, 500);
+      }
+      return json({ ok: true });
+    }
+
     // ── 特別営業時間(年末年始など) ──
     case "special_hours_save": {
       const date = String(payload.date ?? "");

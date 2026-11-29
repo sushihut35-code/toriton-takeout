@@ -556,6 +556,8 @@ function renderMenuPanel() {
         <button class="menu-chip" data-mphoto="${r.id}" title="写真を変更">📷</button>
         <button class="menu-chip" data-medit="${r.id}" title="編集">✏️</button>
         <button class="menu-chip" data-mdel="${r.id}" title="削除">🗑</button>
+        <button class="menu-chip" data-mup="${r.id}" title="一つ上へ">↑</button>
+        <button class="menu-chip" data-mdown="${r.id}" title="一つ下へ">↓</button>
       </div>`
         )
         .join('')}`
@@ -590,6 +592,21 @@ async function menuDelete(id) {
   const { ok, data } = await callAction('menu_delete', { id });
   if (!ok) {
     alert('削除に失敗しました: ' + (data.error || 'エラー'));
+    return;
+  }
+  refresh();
+}
+
+// 並べ替え(↑↓で隣と入れ替え→順番を1〜に振り直して保存)
+async function menuMove(id, dir) {
+  const ids = menuItems.map((m) => m.id);
+  const idx = ids.indexOf(id);
+  const to = idx + dir;
+  if (idx < 0 || to < 0 || to >= ids.length) return;
+  [ids[idx], ids[to]] = [ids[to], ids[idx]];
+  const { ok, data } = await callAction('menu_reorder', { ids });
+  if (!ok) {
+    alert('順番の変更に失敗しました: ' + (data.error || 'エラー'));
     return;
   }
   refresh();
@@ -706,7 +723,7 @@ async function uploadMenuPhoto(id, file) {
 /* ── イベント配線 ── */
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest(
-    '[data-slot],[data-cal],[data-calnav],[data-mtoggle],[data-medit],[data-mdel],[data-mphoto],[data-shdel],[data-resdel],[data-newsdel]'
+    '[data-slot],[data-cal],[data-calnav],[data-mtoggle],[data-medit],[data-mdel],[data-mphoto],[data-mup],[data-mdown],[data-shdel],[data-resdel],[data-newsdel]'
   );
   if (!t) return;
   if (t.dataset.slot) toggleSlot(t.dataset.slot);
@@ -720,6 +737,8 @@ document.addEventListener('click', (ev) => {
   if (t.dataset.mtoggle) menuToggle(Number(t.dataset.mtoggle));
   if (t.dataset.medit) menuEdit(Number(t.dataset.medit));
   if (t.dataset.mdel) menuDelete(Number(t.dataset.mdel));
+  if (t.dataset.mup) menuMove(Number(t.dataset.mup), -1);
+  if (t.dataset.mdown) menuMove(Number(t.dataset.mdown), 1);
   if (t.dataset.mphoto) {
     photoTargetId = Number(t.dataset.mphoto);
     $('menu-photo-input').value = '';
