@@ -254,12 +254,13 @@ function getSlots() {
   }
 
   // 予約受付日(店が設定した日)のスロットを追加
+  // ※予約日は常に通常営業時間(15:00〜19:00)ベースで出す。
+  //   前の方の時間を埋めたい時は、店がボード⚙の「受付時間帯」で停止する運用
   reservationDays.forEach((iso) => {
     const [y, m, d] = iso.split('-').map(Number);
     const mid = new Date(y, m - 1, d);
-    const h = hoursFor(mid); // 特別営業時間があればそれに従う
-    const open = atHM(mid, h.open);
-    const close = atHM(mid, h.close);
+    const open = atHM(mid, CONFIG.OPEN_TIME);
+    const close = atHM(mid, CONFIG.CLOSE_TIME);
     let t = open.getTime();
     while (t <= close.getTime()) {
       out.push(new Date(t));
