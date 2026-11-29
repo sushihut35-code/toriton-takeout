@@ -230,15 +230,33 @@ async function tryUnlock(pw) {
   return true;
 }
 
-$('unlock-btn').addEventListener('click', async () => {
-  const pw = $('pw-input').value;
-  if (!pw) return;
-  if (await tryUnlock(pw)) {
-    $('lock').hidden = true;
-    loadSales();
-  } else {
-    alert('パスワードが違います(ボードと同じ合言葉です)');
+async function unlock() {
+  const pw = $('pw-input').value.trim();
+  if (!pw) {
+    alert('合言葉を入力してください');
+    return;
   }
+  const btn = $('unlock-btn');
+  btn.disabled = true;
+  btn.textContent = '確認中…';
+  try {
+    if (await tryUnlock(pw)) {
+      $('lock').hidden = true;
+      loadSales();
+    } else {
+      alert('パスワードが違います(ボードと同じ合言葉です)');
+    }
+  } catch (_e) {
+    alert('サーバーに繋がりませんでした。\n電波・Wi-Fiを確認してもう一度お試しください。');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '開く';
+  }
+}
+
+$('unlock-btn').addEventListener('click', unlock);
+$('pw-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') unlock();
 });
 
 /* ── 起動 ── */
