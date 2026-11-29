@@ -88,6 +88,7 @@ async function newsMessages(): Promise<any[]> {
     const body = String(latest.body);
     t += `\n\n最新: ${body.length > 40 ? body.slice(0, 40) + "…" : body}`;
   }
+  t += `\n\n📅 休みの日・営業カレンダー\nhttps://sushihut35-code.github.io/toriton-takeout/calendar.html`;
   t += `\n\nご注文は下の「注文する」からどうぞ♡`;
   return [{ type: "text", text: t }];
 }
