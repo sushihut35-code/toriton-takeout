@@ -633,7 +633,7 @@ function timeOptions(currentIso) {
 }
 
 function cardHtml(o) {
-  const isReserved = reservationDays.has(isoOfMid(new Date(o.pickup_at)));
+  const isReserved = reservationDays.includes(isoOfMid(new Date(o.pickup_at)));
   const reservedBadge = isReserved
     ? '<span class="c-reserved-badge">📆予約</span>'
     : '';
