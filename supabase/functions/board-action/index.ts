@@ -645,10 +645,13 @@ Deno.serve(async (req) => {
     // ── お知らせの管理(設定アプリから) ──
     case "news_add": {
       const body = String(payload.body ?? "").trim();
+      const imageUrl = String(payload.image_url ?? "").trim() || null;
       if (!body || body.length > 100) {
         return json({ error: "bad payload" }, 400);
       }
-      const { error } = await db.from("news").insert({ body });
+      const { error } = await db
+        .from("news")
+        .insert({ body, image_url: imageUrl });
       if (error) return json({ error: error.message }, 500);
       return json({ ok: true });
     }

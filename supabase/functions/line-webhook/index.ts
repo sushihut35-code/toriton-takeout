@@ -49,7 +49,7 @@ async function verifySignature(req: Request, raw: string): Promise<boolean> {
   return sig === expect;
 }
 
-async function replyMessage(replyToken: string, text: string) {
+async function replyMessages(replyToken: string, messages: any[]) {
   const r = await fetch("https://api.line.me/v2/bot/message/reply", {
     method: "POST",
     headers: {
@@ -58,7 +58,7 @@ async function replyMessage(replyToken: string, text: string) {
     },
     body: JSON.stringify({
       replyToken,
-      messages: [{ type: "text", text }],
+      messages,
     }),
   });
   if (!r.ok) {
@@ -66,14 +66,22 @@ async function replyMessage(replyToken: string, text: string) {
   }
 }
 
-// ── お知らせ+営業情報の応答(設定アプリで書いた内容・定休日と自動同期) ──
-async function newsText(): Promise<string> {
+async function replyMessage(replyToken: string, text: string) {
+  return replyMessages(replyToken, [{ type: "text", text }]);
+}
+
+// ── お知らせ+営業情報の応答(設定アプリで書いた内容・写真つき) ──
+async function newsMessages(): Promise<any[]> {
   const db = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
   );
   const [nRes, hRes] = await Promise.all([
-    db.from("news").select("body").order("id", { ascending: false }).limit(5),
+    db
+      .from("news")
+      .select("body,image_url")
+      .order("id", { ascending: false })
+      .limit(5),
     db.from("shop_holidays").select("kind,day_of_week,holiday_date"),
   ]);
   const news = (nRes.data ?? []).map((r: any) => `・${String(r.body)}`);
@@ -88,7 +96,25 @@ async function newsText(): Promise<string> {
   if (weekly) t += `\n🗓 毎週の定休日: ${weekly}曜日`;
   t += `\n📅 休みの日・営業カレンダーはこちら\nhttps://sushihut35-code.github.io/toriton-takeout/calendar.html`;
   t += `\n\nご注文は下の「注文する」からどうぞ♡`;
-  return t;
+
+  const messages: any[] = [];
+  // 写真つきお知らせがあれば、最新の1枚を先頭に添える(実在確認つき)
+  const withImg = (nRes.data ?? []).find((r: any) => r.image_url);
+  if (withImg) {
+    const url = String(withImg.image_url);
+    const exists = await fetch(url, { method: "HEAD" })
+      .then((r) => r.ok)
+      .catch(() => false);
+    if (exists) {
+      messages.push({
+        type: "image",
+        originalContentUrl: url,
+        previewImageUrl: url,
+      });
+    }
+  }
+  messages.push({ type: "text", text: t });
+  return messages;
 }
 
 // ── メニューの応答(写真つきページへ誘導。ページがDBと同期=常に最新) ──
@@ -144,7 +170,7 @@ Deno.serve(async (req) => {
 
     try {
       if (/お知らせ|おしらせ|新着|ニュース|ニュース|最近/.test(text)) {
-        await replyMessage(ev.replyToken, await newsText());
+        await replyMessages(ev.replyToken, await newsMessages());
       } else if (/メニュー|料理|品物|食べ物|何がある/.test(text)) {
         await replyMessage(ev.replyToken, await menuText());
       } else if (/定休|休み|休業|営業|開いて|何時|close|open/i.test(text)) {

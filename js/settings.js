@@ -121,7 +121,7 @@ async function loadSettings() {
     db.from('menu_items').select('*').order('sort_no'),
     db.from('special_hours').select('*'),
     db.from('reservation_days').select('date'),
-    db.from('news').select('id,body').order('id', { ascending: false }).limit(5),
+    db.from('news').select('id,body,image_url').order('id', { ascending: false }).limit(5),
   ]);
   stops = new Set((sRes.data || []).map((r) => minuteKey(r.slot_at)));
   holidayWeekly = new Set();
@@ -169,10 +169,17 @@ function renderNews() {
     ? newsItems
         .map(
           (n) =>
-            `<div class="sh-row">${esc(n.body)} <button class="btn-shdel" data-newsdel="${n.id}" title="削除">🗑</button></div>`
+            `<div class="sh-row">${n.image_url ? '📷 ' : ''}${esc(n.body)} <button class="btn-shdel" data-newsdel="${n.id}" title="削除">🗑</button></div>`
         )
         .join('')
     : '<div class="holiday-label">未設定(「お知らせ」と聞かれたら営業時間のみ返します)</div>';
+
+  // 写真を選ぶセレクト(メニュー品目から。写真は📝メニュー管理の📷で設定済みのものを)
+  $('news-menu').innerHTML =
+    '<option value="">📷写真なし</option>' +
+    menuItems
+      .map((m) => `<option value="${m.id}">📷${esc(m.name)}</option>`)
+      .join('');
 }
 
 async function addNews() {
@@ -181,12 +188,17 @@ async function addNews() {
     alert('お知らせの内容を入力してください');
     return;
   }
-  const { ok, data } = await callAction('news_add', { body });
+  const menuId = $('news-menu').value;
+  const imageUrl = menuId
+    ? `${CONFIG.SUPABASE_URL}/storage/v1/object/public/menu-photos/${menuId}.jpg`
+    : null;
+  const { ok, data } = await callAction('news_add', { body, image_url: imageUrl });
   if (!ok) {
     alert('お知らせの追加に失敗しました: ' + (data.error || 'エラー'));
     return;
   }
   $('news-body').value = '';
+  $('news-menu').value = '';
   refresh();
 }
 

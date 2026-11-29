@@ -261,3 +261,6 @@ alter table public.news enable row level security;
 drop policy if exists "anon select news" on public.news;
 create policy "anon select news" on public.news
   for select to anon using (true);
+
+-- v2.3 お知らせに写真をつけられるように(メニューの写真のURL)
+alter table public.news add column if not exists image_url text;
