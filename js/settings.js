@@ -155,7 +155,6 @@ async function loadSettings() {
   safe('openNow', renderOpenNow);
   safe('slots', renderSlots);
   safe('holidays', renderHolidays);
-  safe('weekly', renderWeekly);
   safe('reservations', renderReservations);
   safe('news', renderNews);
   safe('menu', renderMenuPanel);
@@ -325,30 +324,6 @@ async function toggleDateHoliday(iso) {
   const { ok, data } = await callAction(action, { date: iso });
   if (!ok) {
     alert('休業日の変更に失敗しました: ' + (data.error || 'エラー'));
-    return;
-  }
-  refresh();
-}
-
-/* ── 毎週の定休日(曜日タップで選択) ── */
-const WEEKLY_WD = ['日', '月', '火', '水', '木', '金', '土'];
-
-function renderWeekly() {
-  $('weekly-days').innerHTML = WEEKLY_WD.map((wd, i) => {
-    const on = holidayWeekly.has(i);
-    return `<button class="chip" data-wday="${i}" style="${on ? 'background:#e05252;color:#fff;' : ''}">${wd}</button>`;
-  }).join('');
-}
-
-async function toggleWeekly(day) {
-  const days = new Set(holidayWeekly);
-  if (days.has(day)) days.delete(day);
-  else days.add(day);
-  const { ok, data } = await callAction('holiday_set_weekly', {
-    days: [...days],
-  });
-  if (!ok) {
-    alert('毎週の定休日の変更に失敗しました: ' + (data.error || 'エラー'));
     return;
   }
   refresh();
@@ -669,11 +644,10 @@ async function uploadMenuPhoto(id, file) {
 /* ── イベント配線 ── */
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest(
-    '[data-slot],[data-cal],[data-calnav],[data-wday],[data-mtoggle],[data-medit],[data-mdel],[data-mphoto],[data-shdel],[data-resdel],[data-newsdel]'
+    '[data-slot],[data-cal],[data-calnav],[data-mtoggle],[data-medit],[data-mdel],[data-mphoto],[data-shdel],[data-resdel],[data-newsdel]'
   );
   if (!t) return;
   if (t.dataset.slot) toggleSlot(t.dataset.slot);
-  if (t.dataset.wday !== undefined && t.dataset.wday !== '') toggleWeekly(Number(t.dataset.wday));
   if (t.dataset.cal) toggleDateHoliday(t.dataset.cal);
   if (t.dataset.calnav) {
     calM += Number(t.dataset.calnav);
