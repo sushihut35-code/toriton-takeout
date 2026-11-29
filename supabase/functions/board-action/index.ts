@@ -158,7 +158,8 @@ Deno.serve(async (req) => {
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
   );
 
-  // ── メニュー写真のアップロード(multipart/form-data で受ける) ──
+  // ── 写真のアップロード(multipart/form-data で受ける) ──
+  // kind=news:お知らせ用の任意写真(メニューと無関係) それ以外:品目IDの写真
   const contentType = req.headers.get("content-type") ?? "";
   if (contentType.includes("multipart/form-data")) {
     const boardPw = Deno.env.get("BOARD_PASSWORD") ?? "";
@@ -167,23 +168,38 @@ Deno.serve(async (req) => {
     if (!boardPw || String(form.get("password") ?? "") !== boardPw) {
       return json({ error: "unauthorized" }, 401);
     }
-    const id = Number(form.get("id"));
     const file = form.get("file");
-    if (!Number.isInteger(id) || id <= 0 || !(file instanceof File)) {
+    if (!(file instanceof File)) {
       return json({ error: "bad payload" }, 400);
     }
     if (file.size > 4 * 1024 * 1024) {
       return json({ error: "写真が大きすぎます(4MBまで)" }, 400);
     }
+    const kind = String(form.get("kind") ?? "");
+    let path: string;
+    if (kind === "news") {
+      path = `news-${Date.now()}.jpg`;
+    } else {
+      const id = Number(form.get("id"));
+      if (!Number.isInteger(id) || id <= 0) {
+        return json({ error: "bad payload" }, 400);
+      }
+      path = `${id}.jpg`;
+    }
     const bytes = new Uint8Array(await file.arrayBuffer());
     const { error: upErr } = await db.storage
       .from("menu-photos")
-      .upload(`${id}.jpg`, bytes, {
+      .upload(path, bytes, {
         contentType: "image/jpeg",
         upsert: true,
       });
     if (upErr) return json({ error: upErr.message }, 500);
-    console.log(`[photo] 品目${id}の写真を更新(${Math.round(file.size / 1024)}KB)`);
+    if (kind === "news") {
+      const url = `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/menu-photos/${path}`;
+      console.log(`[photo] お知らせ用写真を追加(${Math.round(file.size / 1024)}KB)`);
+      return json({ ok: true, url });
+    }
+    console.log(`[photo] 品目${path}の写真を更新(${Math.round(file.size / 1024)}KB)`);
     return json({ ok: true });
   }
 

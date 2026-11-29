@@ -99,9 +99,12 @@
       <div class="holiday-label">お知らせ(新しいものが上・最大5件。トークの「お知らせ」で返信され、注文フォームの上部にも表示されます):</div>
       <div class="sh-form">
         <input id="news-body" type="text" maxlength="100" placeholder="例: 新商品・鶏むね炭火焼きはじめました!" style="flex:1">
-        <select id="news-menu" title="写真をつけるメニュー品目"></select>
+        <select id="news-menu" title="メニューの写真をつける場合"></select>
+        <button id="news-pick-btn" class="c-btn" title="スマホの写真から直接えらぶ">📷直接</button>
         <button id="news-add-btn" class="c-btn c-btn--ok">追加</button>
       </div>
+      <div id="news-picked" class="holiday-label" hidden></div>
+      <input type="file" id="news-photo-input" accept="image/*" hidden>
       <div id="news-list" class="holiday-list"></div>
     </div>
   </details>

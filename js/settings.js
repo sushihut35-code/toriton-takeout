@@ -188,10 +188,13 @@ async function addNews() {
     alert('お知らせの内容を入力してください');
     return;
   }
+  // 直接選んだ写真を優先、なければメニュー品目の写真
   const menuId = $('news-menu').value;
-  const imageUrl = menuId
-    ? `${CONFIG.SUPABASE_URL}/storage/v1/object/public/menu-photos/${menuId}.jpg`
-    : null;
+  const imageUrl =
+    pendingNewsImage ||
+    (menuId
+      ? `${CONFIG.SUPABASE_URL}/storage/v1/object/public/menu-photos/${menuId}.jpg`
+      : null);
   const { ok, data } = await callAction('news_add', { body, image_url: imageUrl });
   if (!ok) {
     alert('お知らせの追加に失敗しました: ' + (data.error || 'エラー'));
@@ -199,7 +202,54 @@ async function addNews() {
   }
   $('news-body').value = '';
   $('news-menu').value = '';
+  pendingNewsImage = null;
+  renderNewsPicked();
   refresh();
+}
+
+/* ── 📷直接:スマホの写真をそのままお知らせに添える ── */
+let pendingNewsImage = null; // 直接選んだ写真のURL(追加まで保持)
+
+async function uploadNewsPhoto(file) {
+  let blob = file;
+  try {
+    blob = await compressImage(file); // 大きい写真は800pxに縮小
+  } catch (e) { /* 圧縮できなければそのまま */ }
+  if (blob && blob.size > 4 * 1024 * 1024) {
+    alert('写真が大きすぎます(4MBまでの画像をお願いします)');
+    return null;
+  }
+  const fd = new FormData();
+  fd.append('password', boardPassword);
+  fd.append('kind', 'news');
+  fd.append('file', blob, 'news.jpg');
+  const r = await fetch(`${CONFIG.SUPABASE_URL}/functions/v1/board-action`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}` },
+    body: fd,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    alert('写真のアップロードに失敗しました: ' + (data.error || 'エラー'));
+    return null;
+  }
+  return data.url || null;
+}
+
+function renderNewsPicked() {
+  const el = $('news-picked');
+  if (pendingNewsImage) {
+    el.hidden = false;
+    el.innerHTML =
+      '📸 写真を添付します <button class="btn-shdel" id="news-picked-clear" title="取り消し">🗑</button>';
+    $('news-picked-clear').addEventListener('click', () => {
+      pendingNewsImage = null;
+      renderNewsPicked();
+    });
+  } else {
+    el.hidden = true;
+    el.innerHTML = '';
+  }
 }
 
 async function removeNews(id) {
@@ -686,6 +736,33 @@ $('menu-photo-input').addEventListener('change', (ev) => {
 });
 $('open-now-btn').addEventListener('click', openNow);
 $('news-add-btn').addEventListener('click', addNews);
+$('news-pick-btn').addEventListener('click', () => {
+  $('news-photo-input').value = '';
+  $('news-photo-input').click();
+});
+$('news-photo-input').addEventListener('change', async (ev) => {
+  const f = ev.target.files && ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  const btn = $('news-pick-btn');
+  btn.disabled = true;
+  btn.textContent = 'アップ中…';
+  const url = await uploadNewsPhoto(f);
+  btn.disabled = false;
+  btn.textContent = '📷直接';
+  if (url) {
+    pendingNewsImage = url;
+    $('news-menu').value = '';
+    renderNewsPicked();
+  }
+});
+$('news-menu').addEventListener('change', () => {
+  // 品目を選んだら直接写真は取り消し(どちらか一方)
+  if ($('news-menu').value) {
+    pendingNewsImage = null;
+    renderNewsPicked();
+  }
+});
 $('res-add-btn').addEventListener('click', addReservation);
 $('sh-save-btn').addEventListener('click', saveSpecialHours);
 $('menu-save-btn').addEventListener('click', menuSave);
