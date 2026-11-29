@@ -48,11 +48,40 @@ async function loadData() {
   }
 }
 
+// その月に休み・特別営業時間の情報が一件でもあるか(無い月は表示しない)
+function monthHasInfo(y, m) {
+  const prefix = y + '-' + String(m + 1).padStart(2, '0');
+  for (const iso of holidayDates) if (iso.startsWith(prefix)) return true;
+  for (const iso of specialHours.keys()) if (iso.startsWith(prefix)) return true;
+  return false;
+}
+
+// 情報がある月を指定方向へ探す(最大12ヶ月)。無ければ null
+function findMonth(fromY, fromM, dir) {
+  let y = fromY;
+  let m = fromM;
+  for (let i = 0; i < 12; i++) {
+    m += dir;
+    if (m < 0) { m = 11; y--; }
+    if (m > 11) { m = 0; y++; }
+    if (monthHasInfo(y, m)) return { y, m };
+  }
+  return null;
+}
+
 function render() {
   if (calY === undefined) {
     const n = new Date();
     calY = n.getFullYear();
     calM = n.getMonth();
+  }
+  // 情報が全く無い月はカレンダーを畳んでひとことで案内する
+  if (!monthHasInfo(calY, calM)) {
+    $('cal-title').textContent = '休業予定はまだありません';
+    $('cal-grid').innerHTML = '';
+    $('month-notes').innerHTML =
+      `<div class="note-row note-none">現在、休業の予定はありません。<br>毎日 ${CONFIG.OPEN_TIME}〜${CONFIG.CLOSE_TIME} で営業しております。</div>`;
+    return;
   }
   $('cal-title').textContent = calY + '年' + (calM + 1) + '月';
 
@@ -96,16 +125,30 @@ function render() {
   }
 }
 
-$('cal-prev').addEventListener('click', () => {
-  calM--;
-  if (calM < 0) { calM = 11; calY--; }
-  render();
-});
-$('cal-next').addEventListener('click', () => {
-  calM++;
-  if (calM > 11) { calM = 0; calY++; }
-  render();
-});
+// 月送りは「情報がある月」まで飛ぶ(無い月は読み飛ばし)
+function goMonth(dir) {
+  const found = findMonth(calY, calM, dir);
+  if (found) {
+    calY = found.y;
+    calM = found.m;
+    render();
+  }
+}
+$('cal-prev').addEventListener('click', () => goMonth(-1));
+$('cal-next').addEventListener('click', () => goMonth(1));
 
 $('normal-hours').textContent = `${CONFIG.OPEN_TIME}〜${CONFIG.CLOSE_TIME}`;
-loadData().then(render);
+loadData().then(() => {
+  const n = new Date();
+  calY = n.getFullYear();
+  calM = n.getMonth();
+  // 今月に情報が無ければ、次に予定のある月を最初に見せる
+  if (!monthHasInfo(calY, calM)) {
+    const next = findMonth(calY, calM, 1);
+    if (next) {
+      calY = next.y;
+      calM = next.m;
+    }
+  }
+  render();
+});

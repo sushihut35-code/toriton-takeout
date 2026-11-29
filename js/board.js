@@ -594,27 +594,28 @@ function totalLabel(o) {
 }
 
 function timeOptions(currentIso) {
-  // 今日の残り + 次の営業日 + 注文の現在時刻(含まれていなければ)
+  // 当日の営業時間のみ(翌日の時刻は誤って確定されるもとなので出さない)
   const stepMs = CONFIG.SLOT_MINUTES * 60000;
   const now = Date.now();
   const out = [];
-  const pushDay = (mid) => {
-    const h = hoursFor(mid);
-    const open = atHM(mid, h.open);
-    const close = atHM(mid, h.close);
-    let t = open.getTime();
-    while (t <= close.getTime()) {
-      if (t >= now - 90 * 60000) out.push(new Date(t));
-      t += stepMs;
-    }
-  };
   const todayMid = startOfToday();
-  if (!isHoliday(todayMid)) pushDay(todayMid);
-  const next = nextBusinessDay(todayMid);
-  if (next) pushDay(next);
+  const h = hoursFor(todayMid);
+  const open = atHM(todayMid, h.open);
+  const close = atHM(todayMid, h.close);
+  let t = open.getTime();
+  while (t <= close.getTime()) {
+    if (t >= now - 90 * 60000) out.push(new Date(t));
+    t += stepMs;
+  }
 
+  // 注文の現在時刻(当日分のみ)が選択肢に無ければ足して見た目を保持
   const cur = new Date(currentIso);
-  if (!out.some((d) => minuteKey(d) === minuteKey(cur))) out.unshift(cur);
+  if (
+    cur.getTime() >= todayMid.getTime() &&
+    !out.some((d) => minuteKey(d) === minuteKey(cur))
+  ) {
+    out.unshift(cur);
+  }
   out.sort((a, b) => a - b);
   return out;
 }
