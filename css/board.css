@@ -515,17 +515,17 @@ body {
 .card--ok {
   border-color: #3d5c40;
 }
-/* 予約日の注文(通常注文と区別する紫の帯) */
+/* 予約日の注文(通常注文と区別する緑の帯) */
 .card--reserved {
-  border-color: #8f7ad6;
-  background: #2a2338;
+  border-color: #4caf50;
+  background: #1e2b20;
 }
 .c-reserved-badge {
   display: inline-block;
   font-size: 11px;
   font-weight: 800;
-  color: #cfc2ff;
-  background: rgba(143, 122, 214, 0.25);
+  color: #b9f0bd;
+  background: rgba(76, 175, 80, 0.25);
   border-radius: 999px;
   padding: 2px 10px;
   margin-left: 8px;
