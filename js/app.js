@@ -12,6 +12,7 @@ let stopMinutes = new Set(); // 店が受付停止した時間帯(分単位epoch
 let holidayWeekly = new Set(); // 毎週の定休(0=日..6=土)
 let holidayDates = new Set(); // 臨時休業('YYYY-MM-DD')
 let specialHours = new Map(); // 特別営業時間 'YYYY-MM-DD' -> {open, close}
+let reservationDays = new Set(); // 予約受付日('YYYY-MM-DD'・店が繁忙期などに設定)
 let MENU_ROWS = null; // Supabaseのメニュー管理データ(nullならmenu.jsの予備を使う)
 
 function isoOfMid(mid) {
@@ -190,6 +191,27 @@ function hoursFor(mid) {
   return { open: CONFIG.OPEN_TIME, close: CONFIG.CLOSE_TIME };
 }
 
+// 予約受付日をSupabaseから読み込む(店が設定した日だけ未来の予約が出る)
+async function loadReservations() {
+  if (!CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY || !window.supabase) return;
+  try {
+    const db = window.supabase.createClient(
+      CONFIG.SUPABASE_URL,
+      CONFIG.SUPABASE_ANON_KEY
+    );
+    const todayIso = isoOfMid(new Date());
+    const { data } = await db
+      .from('reservation_days')
+      .select('date')
+      .gt('date', todayIso); // 明日以降のみ(当日は通常スロットで賄う)
+    (data || []).forEach((r) => {
+      if (r.date) reservationDays.add(String(r.date));
+    });
+  } catch (e) {
+    // 読めなければ予約なしの通常運転
+  }
+}
+
 // 受取可能なスロット一覧(注文は24時間OK・受取は営業時間内・定休日はスキップ)
 function getSlots() {
   const now = new Date();
@@ -229,8 +251,30 @@ function getSlots() {
     }
   }
 
-  // 店が受付停止した時間帯は除く
-  return out.filter((d) => !stopMinutes.has(Math.floor(d.getTime() / 60000)));
+  // 予約受付日(店が設定した日)のスロットを追加
+  reservationDays.forEach((iso) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    const mid = new Date(y, m - 1, d);
+    const h = hoursFor(mid); // 特別営業時間があればそれに従う
+    const open = atHM(mid, h.open);
+    const close = atHM(mid, h.close);
+    let t = open.getTime();
+    while (t <= close.getTime()) {
+      out.push(new Date(t));
+      t += stepMs;
+    }
+  });
+
+  // 日付順に並べ、受付停止の時間帯と重複を除く
+  const seen = new Set();
+  return out
+    .sort((a, b) => a - b)
+    .filter((d) => {
+      const k = Math.floor(d.getTime() / 60000);
+      if (stopMinutes.has(k) || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
 }
 
 // 選択肢のラベル(今日は時刻のみ、それ以外は日付つき)
@@ -668,6 +712,7 @@ async function prefillCustomerInfo() {
     loadStops(),
     loadHolidays(),
     loadSpecialHours(),
+    loadReservations(),
     loadMenu(),
     prefillCustomerInfo(),
   ]);

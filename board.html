@@ -103,6 +103,22 @@
 </section>
 
 <section class="b-section">
+  <details class="b-details" id="reservation-details">
+    <summary>📆 予約受付日 <span id="reservation-summary"></span></summary>
+    <div class="holiday-row">
+      <div class="special-hours">
+        <div class="holiday-label">予約を受け付ける日(繁忙期など・設定した日だけ未来の日付で注文できるようになります):</div>
+        <div class="sh-form">
+          <input type="date" id="res-date">
+          <button id="res-add-btn" class="c-btn c-btn--ok">追加</button>
+        </div>
+        <div id="res-list" class="holiday-list"></div>
+      </div>
+    </div>
+  </details>
+</section>
+
+<section class="b-section">
   <details class="b-details" id="menu-details">
     <summary>📝 メニュー管理 <span id="menu-summary"></span></summary>
     <div class="menu-wrap">
@@ -167,6 +183,6 @@
 
 <script src="js/config.js?v=8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/board.js?v=11"></script>
+<script src="js/board.js?v=12"></script>
 </body>
 </html>

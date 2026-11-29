@@ -620,6 +620,28 @@ Deno.serve(async (req) => {
       return json({ ok: true, count: rows.length, total: sum });
     }
 
+    // ── 予約受付日の管理(ボードから) ──
+    case "reservation_add": {
+      const date = String(payload.date ?? "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return json({ error: "bad date" }, 400);
+      }
+      await db.from("reservation_days").delete().eq("date", date);
+      const { error } = await db.from("reservation_days").insert({ date });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
+    case "reservation_remove": {
+      const date = String(payload.date ?? "");
+      const { error } = await db
+        .from("reservation_days")
+        .delete()
+        .eq("date", date);
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
     // 時間帯ストップ解除
     case "slot_resume": {
       const slotAt = new Date(payload.slot_at);

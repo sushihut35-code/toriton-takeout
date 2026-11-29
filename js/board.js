@@ -17,6 +17,7 @@ let stops = new Set(); // 分単位のepochのセット
 let holidayWeekly = new Set(); // 毎週の定休(0=日..6=土)
 let holidayDates = new Set(); // 臨時休業('YYYY-MM-DD')
 let specialHours = new Map(); // 特別営業時間 'YYYY-MM-DD' -> {open, close}
+let reservationDays = [];    // 予約受付日 'YYYY-MM-DD' の配列
 let menuItems = [];           // メニュー一覧(Supabase)
 let menuEditingId = null;     // 編集中のメニューID(null=新規追加)
 let refreshTimer = null;
@@ -172,12 +173,13 @@ async function callAction(action, payload) {
 async function loadAll() {
   const today = startOfToday().toISOString();
   // 注文(個人情報)は合言葉認証の裏口から。他は公開情報なので直接読む
-  const [oRes, sRes, hRes, mRes, spRes] = await Promise.all([
+  const [oRes, sRes, hRes, mRes, spRes, rRes] = await Promise.all([
     callAction('orders_today', { today }),
     db.from('pickup_slot_stops').select('slot_at').gte('slot_at', today),
     db.from('shop_holidays').select('kind,day_of_week,holiday_date'),
     db.from('menu_items').select('*').order('sort_no'),
     db.from('special_hours').select('*'),
+    db.from('reservation_days').select('date'),
   ]);
   orders = (oRes.ok && oRes.data && oRes.data.orders) || [];
   stops = new Set((sRes.data || []).map((r) => minuteKey(r.slot_at)));
@@ -198,9 +200,11 @@ async function loadAll() {
       holidayDates.add(String(r.holiday_date));
     }
   });
+  reservationDays = (rRes.data || []).map((r) => String(r.date));
   renderOpenNow();
   renderSlots();
   renderHolidays();
+  renderReservations();
   renderMenuPanel();
   renderOrders();
   checkNewArrivals();
@@ -753,10 +757,54 @@ async function openNow() {
   refresh();
 }
 
+/* ── 📆 予約受付日(設定した日だけフォームに未来の選択肢が出る) ── */
+const RES_WD = ['日', '月', '火', '水', '木', '金', '土'];
+
+function renderReservations() {
+  const todayIso = isoOfMid(new Date());
+  const future = reservationDays.filter((d) => d > todayIso).sort();
+  $('reservation-summary').textContent = future.length
+    ? `(${future.length}日)`
+    : '';
+  $('res-list').innerHTML = future.length
+    ? future
+        .map((d) => {
+          const [y, m, day] = d.split('-').map(Number);
+          const wd = RES_WD[new Date(y, m - 1, day).getDay()];
+          return `<div class="sh-row">${m}/${day}(${wd}) <button class="btn-shdel" data-resdel="${d}" title="削除">🗑</button></div>`;
+        })
+        .join('')
+    : '<div class="holiday-label">未設定(当日〜翌営業日の注文のみ受け付けます)</div>';
+}
+
+async function addReservation() {
+  const date = $('res-date').value;
+  if (!date) {
+    alert('日付を選んでください');
+    return;
+  }
+  const { ok, data } = await callAction('reservation_add', { date });
+  if (!ok) {
+    alert('予約日の追加に失敗しました: ' + (data.error || 'エラー'));
+    return;
+  }
+  $('res-date').value = '';
+  refresh();
+}
+
+async function removeReservation(date) {
+  const { ok, data } = await callAction('reservation_remove', { date });
+  if (!ok) {
+    alert('予約日の削除に失敗しました: ' + (data.error || 'エラー'));
+    return;
+  }
+  refresh();
+}
+
 /* ── イベント ── */
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest(
-    '[data-confirm],[data-slot],[data-cal],[data-calnav],[data-mtoggle],[data-medit],[data-mdel],[data-mphoto],[data-shdel]'
+    '[data-confirm],[data-slot],[data-cal],[data-calnav],[data-mtoggle],[data-medit],[data-mdel],[data-mphoto],[data-shdel],[data-resdel]'
   );
   if (!t) return;
   if (t.dataset.confirm) confirmOrder(Number(t.dataset.confirm));
@@ -777,6 +825,7 @@ document.addEventListener('click', (ev) => {
     $('menu-photo-input').click();
   }
   if (t.dataset.shdel) deleteSpecialHours(t.dataset.shdel);
+  if (t.dataset.resdel) removeReservation(t.dataset.resdel);
 });
 $('menu-photo-input').addEventListener('change', (ev) => {
   const f = ev.target.files && ev.target.files[0];
@@ -784,6 +833,7 @@ $('menu-photo-input').addEventListener('change', (ev) => {
   ev.target.value = '';
 });
 $('open-now-btn').addEventListener('click', openNow);
+$('res-add-btn').addEventListener('click', addReservation);
 $('sh-save-btn').addEventListener('click', saveSpecialHours);
 $('menu-save-btn').addEventListener('click', menuSave);
 $('menu-cancel-btn').addEventListener('click', menuEditReset);

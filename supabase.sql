@@ -230,3 +230,18 @@ create table if not exists public.sales_log (
 );
 alter table public.sales_log enable row level security;
 -- 読み書きともエッジファンクション(service_role)のみ → ポリシー不要
+
+-- ============================================
+-- v2.1 予約受付日(繁忙期など・店が設定した日だけ未来の予約を受け付ける)
+-- ============================================
+
+create table if not exists public.reservation_days (
+  date       date primary key,
+  created_at timestamptz not null default now()
+);
+alter table public.reservation_days enable row level security;
+
+-- フォーム側は読み取りだけ(追加・削除はエッジファンクション経由)
+drop policy if exists "anon select reservations" on public.reservation_days;
+create policy "anon select reservations" on public.reservation_days
+  for select to anon using (true);
