@@ -215,7 +215,8 @@ Deno.serve(async (req) => {
   const isPublicAction =
     action === "notify_owner" ||
     action === "nag_unconfirmed" ||
-    action === "my_last_order";
+    action === "my_last_order" ||
+    action === "order_create";
   const boardPassword = Deno.env.get("BOARD_PASSWORD") ?? "";
   if (!isPublicAction && (!boardPassword || password !== boardPassword)) {
     return json({ error: "unauthorized" }, 401);
@@ -226,7 +227,7 @@ Deno.serve(async (req) => {
     case "ping":
       return json({ ok: true });
 
-    // ── 今日の注文一覧(ボード用・合言葉認証) ──
+    // ── 今日の注文一覧(ボード用・合言葉認証・要注意情報つき) ──
     case "orders_today": {
       const today = String(payload.today ?? "");
       if (!/^\d{4}-\d{2}-\d{2}T/.test(today)) {
@@ -238,7 +239,129 @@ Deno.serve(async (req) => {
         .gte("pickup_at", today)
         .order("pickup_at");
       if (error) return json({ error: error.message }, 500);
-      return json({ ok: true, orders: data ?? [] });
+      const orders = data ?? [];
+      // 要注意台帳の情報を結合(該当者のみ)
+      const uids = [
+        ...new Set(orders.map((o: any) => o.line_user_id).filter(Boolean)),
+      ];
+      const flags: Record<string, any> = {};
+      if (uids.length > 0) {
+        const { data: cs } = await db
+          .from("customers")
+          .select("line_user_id,memo,blocked")
+          .in("line_user_id", uids);
+        (cs ?? []).forEach((c: any) => {
+          flags[c.line_user_id] = c;
+        });
+      }
+      const enriched = orders.map((o: any) => ({
+        ...o,
+        customer_flag: o.line_user_id ? flags[o.line_user_id] ?? null : null,
+      }));
+      return json({ ok: true, orders: enriched });
+    }
+
+    // ── 注文の受付(フォームから・ブロックされているお客様は受け付けない) ──
+    case "order_create": {
+      const uid = String(payload.line_user_id ?? "");
+      const name = String(payload.customer_name ?? "").trim();
+      const phone = String(payload.phone ?? "").trim() || null;
+      const pickupAt = new Date(String(payload.pickup_at ?? ""));
+      const items = Array.isArray(payload.items) ? payload.items : [];
+      const total = Number(payload.total);
+      if (
+        !name ||
+        isNaN(pickupAt.getTime()) ||
+        items.length === 0 ||
+        !Number.isInteger(total) ||
+        total <= 0
+      ) {
+        return json({ error: "bad payload" }, 400);
+      }
+      // 要注意台帳の照合(ブロック中なら拒否)
+      if (uid) {
+        const { data: c } = await db
+          .from("customers")
+          .select("blocked")
+          .eq("line_user_id", uid)
+          .maybeSingle();
+        if (c && c.blocked) {
+          return json({ error: "blocked" }, 403);
+        }
+      }
+      const { data: ins, error } = await db
+        .from("takeout_orders")
+        .insert({
+          line_user_id: uid,
+          customer_name: name,
+          phone,
+          pickup_at: pickupAt.toISOString(),
+          items,
+          total,
+        })
+        .select("id")
+        .single();
+      if (error || !ins) {
+        return json({ error: error.message || "insert failed" }, 500);
+      }
+      return json({ ok: true, id: ins.id });
+    }
+
+    // ── 要注意顧客の管理(ボードから) ──
+    case "customer_flag": {
+      const uid = String(payload.line_user_id ?? "");
+      const memo = String(payload.memo ?? "").trim();
+      if (!uid || !memo) {
+        return json({ error: "bad payload" }, 400);
+      }
+      const { data: c } = await db
+        .from("customers")
+        .select("blocked")
+        .eq("line_user_id", uid)
+        .maybeSingle();
+      const row: any = {
+        line_user_id: uid,
+        memo,
+        updated_at: new Date().toISOString(),
+      };
+      if (c) row.blocked = c.blocked;
+      const { error } = await db
+        .from("customers")
+        .upsert(row, { onConflict: "line_user_id" });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
+    case "customer_block": {
+      const uid = String(payload.line_user_id ?? "");
+      const blocked = !!payload.blocked;
+      if (!uid) return json({ error: "bad payload" }, 400);
+      const { data: c } = await db
+        .from("customers")
+        .select("memo")
+        .eq("line_user_id", uid)
+        .maybeSingle();
+      const row: any = {
+        line_user_id: uid,
+        blocked,
+        updated_at: new Date().toISOString(),
+      };
+      if (c) row.memo = c.memo;
+      else if (blocked) row.memo = "ブロック";
+      const { error } = await db
+        .from("customers")
+        .upsert(row, { onConflict: "line_user_id" });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
+    case "customers_list": {
+      const { data, error } = await db
+        .from("customers")
+        .select("line_user_id,memo,blocked,updated_at")
+        .order("updated_at", { ascending: false });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true, customers: data ?? [] });
     }
 
     // ── 自分の前回注文(リピーター自動入力用・LINE本人確認) ──

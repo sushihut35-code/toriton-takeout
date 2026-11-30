@@ -642,12 +642,45 @@ async function submitOrder() {
       total,
     };
 
-    // 注文を預ける(v1.10で匿名selectを閉じたため受領書は返らない。成否だけ見る)
-    const { error } = await db.from('takeout_orders').insert(order);
-    if (error) throw error;
+    // 注文を預ける(新しい受け口=エッジ関数経由。ブロックされている
+    // お客様は「承れません」と返る。サーバーがまだ古い場合は旧経路で保険)
+    let orderId = null;
+    let blocked = false;
+    try {
+      const r = await fetch(
+        `${CONFIG.SUPABASE_URL}/functions/v1/board-action`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ action: 'order_create', payload: order }),
+        }
+      );
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) {
+        orderId = d.id ?? null;
+      } else if (d.error === 'blocked') {
+        blocked = true;
+      } else if (d.error === 'unknown action') {
+        // サーバーが旧版の間だけの保険(旧受け口で預ける)
+        const fb = await db.from('takeout_orders').insert(order);
+        if (fb.error) throw fb.error;
+      } else {
+        throw new Error(d.error || 'order failed');
+      }
+    } catch (e) {
+      throw e;
+    }
+    if (blocked) {
+      alert(
+        '申し訳ございません、このアカウントからはご注文を承れません。\nお電話にてお問い合わせください:070-8953-7755'
+      );
+      return;
+    }
 
     // 店主のLINEへ「新規注文」通知を送る(成否は注文自体に影響させない)
-    // ※idが返らないため、LINEユーザーIDで最新注文を探してもらう
     fetch(`${CONFIG.SUPABASE_URL}/functions/v1/board-action`, {
       method: 'POST',
       headers: {
@@ -656,7 +689,9 @@ async function submitOrder() {
       },
       body: JSON.stringify({
         action: 'notify_owner',
-        payload: { line_user_id: order.line_user_id },
+        payload: orderId
+          ? { id: orderId }
+          : { line_user_id: order.line_user_id },
       }),
     }).catch(() => {});
 

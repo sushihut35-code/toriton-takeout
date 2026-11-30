@@ -216,6 +216,7 @@ async function loadAll() {
   safe('menu', renderMenuPanel);
   safe('orders', renderOrders);
   safe('chime', checkNewArrivals);
+  loadFlagList().catch(() => {});
 }
 
 let refreshPending = false;
@@ -498,6 +499,110 @@ async function menuMove(id, dir) {
   refresh();
 }
 
+/* ── ⚠要注意のお客様(注文カードから登録・解除) ── */
+async function flagCustomer(orderId) {
+  const o = orders.find((x) => x.id === orderId);
+  if (!o || !o.line_user_id) {
+    alert('この注文にはLINE IDが無く、要注意登録できません');
+    return;
+  }
+  const current = o.customer_flag ? o.customer_flag.memo : '';
+  const memo = prompt(
+    '要注意メモを入力(例:前回受け取りに来なかった)\n空欄で確定すると要注意を解除します',
+    current
+  );
+  if (memo === null) return; // キャンセル
+  if (!memo.trim()) {
+    // 解除: memoを消してblockedも外す
+    const { ok, data } = await callAction('customer_block', {
+      line_user_id: o.line_user_id,
+      blocked: false,
+    });
+    if (!ok) {
+      alert('解除に失敗しました: ' + (data.error || 'エラー'));
+      return;
+    }
+    refresh();
+    return;
+  }
+  const { ok, data } = await callAction('customer_flag', {
+    line_user_id: o.line_user_id,
+    memo: memo.trim(),
+  });
+  if (!ok) {
+    alert('要注意の登録に失敗しました: ' + (data.error || 'エラー'));
+    return;
+  }
+  refresh();
+}
+
+async function blockCustomer(orderId) {
+  const o = orders.find((x) => x.id === orderId);
+  if (!o || !o.line_user_id) {
+    alert('この注文にはLINE IDが無く、ブロックできません');
+    return;
+  }
+  const blockedNow = o.customer_flag && o.customer_flag.blocked;
+  const msg = blockedNow
+    ? `「${o.customer_name}」さんのブロックを解除しますか?`
+    : `「${o.customer_name}」さんをブロックしますか?\n(このお客様からの注文を受け付けなくなります)`;
+  if (!confirm(msg)) return;
+  const { ok, data } = await callAction('customer_block', {
+    line_user_id: o.line_user_id,
+    blocked: !blockedNow,
+  });
+  if (!ok) {
+    alert('ブロック設定に失敗しました: ' + (data.error || 'エラー'));
+    return;
+  }
+  refresh();
+}
+
+/* ── ⚙ 要注意リストの表示 ── */
+let flaggedCustomers = [];
+
+async function renderFlagList() {
+  $('flag-summary').textContent = flaggedCustomers.length
+    ? `(${flaggedCustomers.length}人)`
+    : '';
+  $('flag-list').innerHTML = flaggedCustomers.length
+    ? flaggedCustomers
+        .map(
+          (c) => `
+      <div class="sh-row">
+        ${c.blocked ? '🚫' : '⚠️'} ${esc(c.memo || '(メモなし)')}
+        <button class="btn-shdel" data-flaguid="${esc(c.line_user_id)}" data-flagblocked="${c.blocked ? '1' : ''}" title="${c.blocked ? 'ブロック解除' : 'ブロック'}">${c.blocked ? '🔓' : '🚫'}</button>
+      </div>`
+        )
+        .join('')
+    : '<div class="holiday-label">登録はまだありません(注文カードの⚠️から登録できます)</div>';
+}
+
+async function loadFlagList() {
+  const { ok, data } = await callAction('customers_list', {});
+  if (ok && data.customers) {
+    flaggedCustomers = data.customers;
+  }
+  try {
+    renderFlagList();
+  } catch (e) {
+    console.error('[board] 要注意リスト描画エラー:', e);
+  }
+}
+
+async function toggleFlagBlock(uid, blockedNow) {
+  const { ok, data } = await callAction('customer_block', {
+    line_user_id: uid,
+    blocked: !blockedNow,
+  });
+  if (!ok) {
+    alert('変更に失敗しました: ' + (data.error || 'エラー'));
+    return;
+  }
+  loadFlagList();
+  refresh();
+}
+
 function menuEdit(id) {
   const item = menuItems.find((m) => m.id === id);
   if (!item) return;
@@ -654,6 +759,11 @@ function cardHtml(o) {
   const reservedBadge = isReserved
     ? '<span class="c-reserved-badge">📆予約</span>'
     : '';
+  // 要注意情報(あれば帯とバッジを出す)
+  const flag = o.customer_flag;
+  const flagHtml = flag
+    ? `<div class="c-flag${flag.blocked ? ' c-flag--blocked' : ''}">${flag.blocked ? '🚫' : '⚠️'} ${esc(flag.memo || '要注意')}</div>`
+    : '';
   const opts = timeOptions(o.pickup_at)
     .map((d) => {
       const sel = minuteKey(d) === minuteKey(o.pickup_at) ? ' selected' : '';
@@ -669,7 +779,8 @@ function cardHtml(o) {
     return `
     <div class="card card--new${isReserved ? ' card--reserved' : ''}">
       <div class="c-head"><span class="c-no">#${o.id}${reservedBadge}</span><span class="c-ordered">受付 ${dateSlotLabel(o.created_at)}</span><span class="c-time-now">希望 ${dateSlotLabel(o.pickup_at)}</span></div>
-      <div class="c-name">${esc(o.customer_name)}${tel}</div>
+      ${flagHtml}
+      <div class="c-name">${esc(o.customer_name)}${tel} <button class="c-mini-btn" data-flag="${o.id}" title="要注意メモを書く">⚠️</button><button class="c-mini-btn" data-block="${o.id}" title="ブロック/解除">🚫</button></div>
       <div class="c-items">${itemsHtml(o)}</div>
       <div class="c-total">${totalLabel(o)}</div>
       ${note}
@@ -683,7 +794,8 @@ function cardHtml(o) {
   return `
     <div class="card card--ok${isReserved ? ' card--reserved' : ''}">
       <div class="c-head"><span class="c-no">#${o.id}${reservedBadge}</span><span class="c-ordered">受付 ${dateSlotLabel(o.pickup_at === o.created_at ? o.pickup_at : o.created_at)}</span><span class="c-time-now">受取 ${dateSlotLabel(o.pickup_at)}</span></div>
-      <div class="c-name">${esc(o.customer_name)}${tel}</div>
+      ${flagHtml}
+      <div class="c-name">${esc(o.customer_name)}${tel} <button class="c-mini-btn" data-flag="${o.id}" title="要注意メモを書く">⚠️</button><button class="c-mini-btn" data-block="${o.id}" title="ブロック/解除">🚫</button></div>
       <div class="c-items">${itemsHtml(o)}</div>
       <div class="c-total">${totalLabel(o)}</div>
       ${note}
@@ -833,7 +945,7 @@ async function removeReservation(date) {
 /* ── イベント ── */
 document.addEventListener('click', (ev) => {
   const t = ev.target.closest(
-    '[data-confirm],[data-slot],[data-cal],[data-calnav],[data-mtoggle],[data-medit],[data-mdel],[data-mphoto],[data-mup],[data-mdown],[data-shdel],[data-resdel]'
+    '[data-confirm],[data-slot],[data-cal],[data-calnav],[data-mtoggle],[data-medit],[data-mdel],[data-mphoto],[data-mup],[data-mdown],[data-shdel],[data-resdel],[data-flag],[data-block],[data-flaguid]'
   );
   if (!t) return;
   if (t.dataset.confirm) confirmOrder(Number(t.dataset.confirm));
@@ -850,6 +962,11 @@ document.addEventListener('click', (ev) => {
   if (t.dataset.mdel) menuDelete(Number(t.dataset.mdel));
   if (t.dataset.mup) menuMove(Number(t.dataset.mup), -1);
   if (t.dataset.mdown) menuMove(Number(t.dataset.mdown), 1);
+  if (t.dataset.flag) flagCustomer(Number(t.dataset.flag));
+  if (t.dataset.block) blockCustomer(Number(t.dataset.block));
+  if (t.dataset.flaguid) {
+    toggleFlagBlock(t.dataset.flaguid, t.dataset.flagblocked === '1');
+  }
   if (t.dataset.mphoto) {
     photoTargetId = Number(t.dataset.mphoto);
     $('menu-photo-input').value = '';

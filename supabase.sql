@@ -267,3 +267,16 @@ create policy "anon select news" on public.news
 
 -- v2.3 お知らせに写真をつけられるように(メニューの写真のURL)
 alter table public.news add column if not exists image_url text;
+
+-- ============================================
+-- v2.4 要注意顧客台帳(ボードから登録・ブロックで注文を拒否)
+-- ============================================
+
+create table if not exists public.customers (
+  line_user_id text primary key,          -- お客様のLINEユーザーID
+  memo         text,                       -- 要注意メモ(何をした人か)
+  blocked      boolean not null default false, -- true=注文拒否
+  updated_at   timestamptz not null default now()
+);
+alter table public.customers enable row level security;
+-- 読み書きともエッジファンクション(service_role)のみ → ポリシー不要
