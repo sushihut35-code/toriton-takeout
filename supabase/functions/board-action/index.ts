@@ -254,9 +254,23 @@ Deno.serve(async (req) => {
           flags[c.line_user_id] = c;
         });
       }
+      // 注文回数(常連度)を集計
+      const visits: Record<string, number> = {};
+      if (uids.length > 0) {
+        const { data: vc } = await db
+          .from("takeout_orders")
+          .select("line_user_id,count()")
+          .in("line_user_id", uids);
+        (vc ?? []).forEach((r: any) => {
+          if (r.line_user_id) {
+            visits[r.line_user_id] = Number(r.count) || 0;
+          }
+        });
+      }
       const enriched = orders.map((o: any) => ({
         ...o,
         customer_flag: o.line_user_id ? flags[o.line_user_id] ?? null : null,
+        order_count: o.line_user_id ? visits[o.line_user_id] ?? null : null,
       }));
       return json({ ok: true, orders: enriched });
     }
@@ -361,7 +375,28 @@ Deno.serve(async (req) => {
         .select("line_user_id,memo,blocked,updated_at")
         .order("updated_at", { ascending: false });
       if (error) return json({ error: error.message }, 500);
-      return json({ ok: true, customers: data ?? [] });
+      const customers = data ?? [];
+      // 各お客様の注文回数も添える(常連度)
+      const uids = customers
+        .map((c: any) => c.line_user_id)
+        .filter(Boolean);
+      const visits: Record<string, number> = {};
+      if (uids.length > 0) {
+        const { data: vc } = await db
+          .from("takeout_orders")
+          .select("line_user_id,count()")
+          .in("line_user_id", uids);
+        (vc ?? []).forEach((r: any) => {
+          if (r.line_user_id) {
+            visits[r.line_user_id] = Number(r.count) || 0;
+          }
+        });
+      }
+      const enriched = customers.map((c: any) => ({
+        ...c,
+        order_count: visits[c.line_user_id] ?? 0,
+      }));
+      return json({ ok: true, customers: enriched });
     }
 
     // ── 自分の前回注文(リピーター自動入力用・LINE本人確認) ──

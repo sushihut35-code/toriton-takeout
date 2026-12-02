@@ -503,12 +503,12 @@ async function menuMove(id, dir) {
 async function flagCustomer(orderId) {
   const o = orders.find((x) => x.id === orderId);
   if (!o || !o.line_user_id) {
-    alert('この注文にはLINE IDが無く、要注意登録できません');
+    alert('この注文にはLINE IDが無く、メモを登録できません');
     return;
   }
   const current = o.customer_flag ? o.customer_flag.memo : '';
   const memo = prompt(
-    '要注意メモを入力(例:前回受け取りに来なかった)\n空欄で確定すると要注意を解除します',
+    'このお客様のメモを入力(自由に書けます)\n例:いつも笑顔な方/前回受け取りに来なかった/○○さんのご家族\n空欄で確定するとメモを消します',
     current
   );
   if (memo === null) return; // キャンセル
@@ -558,7 +558,7 @@ async function blockCustomer(orderId) {
   refresh();
 }
 
-/* ── ⚙ 要注意リストの表示 ── */
+/* ── ⚙ お客様メモリストの表示 ── */
 let flaggedCustomers = [];
 
 async function renderFlagList() {
@@ -570,12 +570,12 @@ async function renderFlagList() {
         .map(
           (c) => `
       <div class="sh-row">
-        ${c.blocked ? '🚫' : '⚠️'} ${esc(c.memo || '(メモなし)')}
+        ${c.blocked ? '🚫' : '📝'} ${esc(c.memo || '(メモなし)')} <span class="c-visits">🏁${c.order_count ?? 0}回</span>
         <button class="btn-shdel" data-flaguid="${esc(c.line_user_id)}" data-flagblocked="${c.blocked ? '1' : ''}" title="${c.blocked ? 'ブロック解除' : 'ブロック'}">${c.blocked ? '🔓' : '🚫'}</button>
       </div>`
         )
         .join('')
-    : '<div class="holiday-label">登録はまだありません(注文カードの⚠️から登録できます)</div>';
+    : '<div class="holiday-label">登録はまだありません(注文カードの📝から登録できます)</div>';
 }
 
 async function loadFlagList() {
@@ -759,11 +759,15 @@ function cardHtml(o) {
   const reservedBadge = isReserved
     ? '<span class="c-reserved-badge">📆予約</span>'
     : '';
-  // 要注意情報(あれば帯とバッジを出す)
+  // お客様メモ(あれば帯で出す)＋注文回数バッジ
   const flag = o.customer_flag;
   const flagHtml = flag
-    ? `<div class="c-flag${flag.blocked ? ' c-flag--blocked' : ''}">${flag.blocked ? '🚫' : '⚠️'} ${esc(flag.memo || '要注意')}</div>`
+    ? `<div class="c-flag${flag.blocked ? ' c-flag--blocked' : ' c-flag--note'}">${flag.blocked ? '🚫' : '📝'} ${esc(flag.memo || '')}</div>`
     : '';
+  const visits =
+    o.order_count != null
+      ? `<span class="c-visits" title="これまでの注文回数">🏁${o.order_count}回</span>`
+      : '';
   const opts = timeOptions(o.pickup_at)
     .map((d) => {
       const sel = minuteKey(d) === minuteKey(o.pickup_at) ? ' selected' : '';
@@ -780,7 +784,7 @@ function cardHtml(o) {
     <div class="card card--new${isReserved ? ' card--reserved' : ''}">
       <div class="c-head"><span class="c-no">#${o.id}${reservedBadge}</span><span class="c-ordered">受付 ${dateSlotLabel(o.created_at)}</span><span class="c-time-now">希望 ${dateSlotLabel(o.pickup_at)}</span></div>
       ${flagHtml}
-      <div class="c-name">${esc(o.customer_name)}${tel} <button class="c-mini-btn" data-flag="${o.id}" title="要注意メモを書く">⚠️</button><button class="c-mini-btn" data-block="${o.id}" title="ブロック/解除">🚫</button></div>
+      <div class="c-name">${esc(o.customer_name)}${tel}${visits} <button class="c-mini-btn" data-flag="${o.id}" title="お客様メモを書く">📝</button><button class="c-mini-btn" data-block="${o.id}" title="ブロック/解除">🚫</button></div>
       <div class="c-items">${itemsHtml(o)}</div>
       <div class="c-total">${totalLabel(o)}</div>
       ${note}
@@ -795,7 +799,7 @@ function cardHtml(o) {
     <div class="card card--ok${isReserved ? ' card--reserved' : ''}">
       <div class="c-head"><span class="c-no">#${o.id}${reservedBadge}</span><span class="c-ordered">受付 ${dateSlotLabel(o.pickup_at === o.created_at ? o.pickup_at : o.created_at)}</span><span class="c-time-now">受取 ${dateSlotLabel(o.pickup_at)}</span></div>
       ${flagHtml}
-      <div class="c-name">${esc(o.customer_name)}${tel} <button class="c-mini-btn" data-flag="${o.id}" title="要注意メモを書く">⚠️</button><button class="c-mini-btn" data-block="${o.id}" title="ブロック/解除">🚫</button></div>
+      <div class="c-name">${esc(o.customer_name)}${tel}${visits} <button class="c-mini-btn" data-flag="${o.id}" title="お客様メモを書く">📝</button><button class="c-mini-btn" data-block="${o.id}" title="ブロック/解除">🚫</button></div>
       <div class="c-items">${itemsHtml(o)}</div>
       <div class="c-total">${totalLabel(o)}</div>
       ${note}

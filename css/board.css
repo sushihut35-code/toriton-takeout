@@ -532,7 +532,7 @@ body {
   vertical-align: middle;
 }
 
-/* 要注意のお客様(注文カードの帯と操作ボタン) */
+/* お客様メモ(注文カードの帯と操作ボタン) */
 .c-flag {
   font-size: 12px;
   font-weight: 700;
@@ -542,9 +542,24 @@ body {
   padding: 5px 8px;
   margin-bottom: 6px;
 }
+.c-flag--note {
+  color: #a8c8e8;
+  background: rgba(120, 170, 220, 0.12);
+}
 .c-flag--blocked {
   color: #ff9d9d;
   background: rgba(255, 82, 82, 0.14);
+}
+.c-visits {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 800;
+  color: #b9f0bd;
+  background: rgba(76, 175, 80, 0.2);
+  border-radius: 999px;
+  padding: 2px 8px;
+  margin-left: 6px;
+  vertical-align: middle;
 }
 .c-mini-btn {
   border: 1px solid var(--line);

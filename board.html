@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>鳥とん 受注ボード</title>
-<link rel="stylesheet" href="css/board.css?v=11">
+<link rel="stylesheet" href="css/board.css?v=12">
 <link rel="manifest" href="manifest-board.json">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#17130f">
@@ -111,7 +111,8 @@
 
 <section class="b-section">
   <details class="b-details" id="flag-details">
-    <summary>⚠ 要注意のお客様 <span id="flag-summary"></span></summary>
+    <summary>📇 お客様メモ・要注意 <span id="flag-summary"></span></summary>
+    <div class="holiday-label" style="margin-bottom: 6px">注文カードの📝から自由にメモを書けます(どんな方か・要注意等)。🏁はこれまでの注文回数です。</div>
     <div id="flag-list" class="holiday-list"></div>
   </details>
 </section>
@@ -192,6 +193,6 @@
 
 <script src="js/config.js?v=8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/board.js?v=17"></script>
+<script src="js/board.js?v=18"></script>
 </body>
 </html>
