@@ -277,7 +277,23 @@ Deno.serve(async (req) => {
 
     // ── 注文の受付(フォームから・ブロックされているお客様は受け付けない) ──
     case "order_create": {
-      const uid = String(payload.line_user_id ?? "");
+      // 本人確認:LIFFのアクセストークンをLINE本体に検証させ、サーバー側で本人IDを導出する。
+      // クライアント申告の line_user_id はなりすまし可能なので使わない(my_last_orderと同じ方式)
+      const at = String(payload.access_token ?? "");
+      if (!at) return json({ error: "unauthorized" }, 401);
+      let uid = "";
+      try {
+        const v = await fetch(
+          "https://api.line.me/oauth2/v2.1/verify?access_token=" +
+            encodeURIComponent(at)
+        );
+        if (!v.ok) return json({ error: "invalid token" }, 401);
+        const j = await v.json();
+        uid = String(j.sub ?? "");
+      } catch (_e) {
+        return json({ error: "verify failed" }, 500);
+      }
+      if (!uid) return json({ error: "invalid token" }, 401);
       const name = String(payload.customer_name ?? "").trim();
       const phone = String(payload.phone ?? "").trim() || null;
       const pickupAt = new Date(String(payload.pickup_at ?? ""));

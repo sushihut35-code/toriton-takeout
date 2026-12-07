@@ -19,10 +19,9 @@ create table if not exists public.takeout_orders (
 
 alter table public.takeout_orders enable row level security;
 
--- 客(LIFFアプリ)からの書き込みを許可(何回実行してもよい形)
-drop policy if exists "anon insert" on public.takeout_orders;
-create policy "anon insert" on public.takeout_orders
-  for insert to anon with check (true);
+-- 注文の書き込みはエッジファンクション board-action(order_create)経由のみ。
+-- LIFFアクセストークンをLINE本体に検証した本人IDでのみ登録(なりすまし注文を拒む)
+-- (2026-12-07 v2.6 で匿名insertを封鎖。旧環境は末尾 v2.6 を実行のこと)
 
 -- 注文の読み取りは合言葉認証つきエッジファンクション(board-action / service_role)経由のみ。
 -- 顧客の名前・電話番号を含むテーブルなので、anon からの直接読み取りポリシーは作らない
@@ -288,3 +287,12 @@ begin
   alter publication supabase_realtime drop table public.takeout_orders;
 exception when others then null;
 end $$;
+
+-- ============================================
+-- v2.6 なりすまし注文の封鎖(2026-12-07)
+-- 注文は board-action の order_create(LIFF本人確認つき)経由のみとし、
+-- 匿名での直接INSERT(検証ゼロの裏道)を閉じる
+-- ★運用中の環境はこのセクションだけ SQLエディタで実行すればよい
+-- ============================================
+
+drop policy if exists "anon insert" on public.takeout_orders;

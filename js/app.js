@@ -642,8 +642,14 @@ async function submitOrder() {
       total,
     };
 
-    // 注文を預ける(新しい受け口=エッジ関数経由。ブロックされている
-    // お客様は「承れません」と返る。サーバーがまだ古い場合は旧経路で保険)
+    // 注文を預ける(エッジ関数経由のみ。LIFF本人確認を受けて登録され、
+    // ブロックされているお客様は「承れません」と返る。匿名の直接INSERTはv2.6で封鎖済み)
+    let orderToken = null;
+    try {
+      if (typeof liff !== 'undefined' && liff.isLoggedIn()) {
+        orderToken = liff.getAccessToken();
+      }
+    } catch (e) { /* 取れなければサーバーが弾く(再入力を促す) */ }
     let orderId = null;
     let blocked = false;
     try {
@@ -655,7 +661,10 @@ async function submitOrder() {
             Authorization: `Bearer ${CONFIG.SUPABASE_ANON_KEY}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ action: 'order_create', payload: order }),
+          body: JSON.stringify({
+            action: 'order_create',
+            payload: { ...order, access_token: orderToken },
+          }),
         }
       );
       const d = await r.json().catch(() => ({}));
@@ -663,10 +672,6 @@ async function submitOrder() {
         orderId = d.id ?? null;
       } else if (d.error === 'blocked') {
         blocked = true;
-      } else if (d.error === 'unknown action') {
-        // サーバーが旧版の間だけの保険(旧受け口で預ける)
-        const fb = await db.from('takeout_orders').insert(order);
-        if (fb.error) throw fb.error;
       } else {
         throw new Error(d.error || 'order failed');
       }
