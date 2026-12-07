@@ -24,19 +24,10 @@ drop policy if exists "anon insert" on public.takeout_orders;
 create policy "anon insert" on public.takeout_orders
   for insert to anon with check (true);
 
--- 読み取りを許可(次工程の受注ボード用)
--- ※URLを知る人なら誰でも注文一覧を見られる簡易運用(v1)
-drop policy if exists "anon select" on public.takeout_orders;
-create policy "anon select" on public.takeout_orders
-  for select to anon using (true);
-
--- 受注ボード(次工程)でのリアルタイム配信を有効化
--- ※エラーが出る場合は実行しなくても注文フォーム自体には影響なし
-do $$
-begin
-  alter publication supabase_realtime add table public.takeout_orders;
-exception when duplicate_object then null;
-end $$;
+-- 注文の読み取りは合言葉認証つきエッジファンクション(board-action / service_role)経由のみ。
+-- 顧客の名前・電話番号を含むテーブルなので、anon からの直接読み取りポリシーは作らない
+-- (2026-12-07 セキュリティ診断で封鎖。旧環境の残片は末尾 v2.5 で除去のこと)
+-- 注文のリアルタイム配信も不要(ボードは20秒ポーリング+店舗設定系のみ購読)
 
 -- 動作確認用メモ:
 -- テーブルの中身は Supabase 管理画面の「Table Editor → takeout_orders」で見られる
@@ -280,3 +271,20 @@ create table if not exists public.customers (
 );
 alter table public.customers enable row level security;
 -- 読み書きともエッジファンクション(service_role)のみ → ポリシー不要
+
+-- ============================================
+-- v2.5 セキュリティ強化:注文テーブルの匿名読み取り封鎖(2026-12-07)
+-- ボードは board-action(合言葉認証)経由+20秒ポーリングで読むため、
+-- anon select ポリシーと realtime 公開はもう不要。
+-- ★すでに運用中の環境は、このセクションだけ SQLエディタで実行すればよい
+-- ============================================
+
+-- 誰でも注文一覧(名前・電話番号つき)を読める状態を封鎖
+drop policy if exists "anon select" on public.takeout_orders;
+
+-- リアルタイム配信からも外す(匿名で変更イベントが流れるのを防ぐ)
+do $$
+begin
+  alter publication supabase_realtime drop table public.takeout_orders;
+exception when others then null;
+end $$;

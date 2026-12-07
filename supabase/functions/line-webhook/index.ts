@@ -27,8 +27,8 @@ const CORS: Record<string, string> = {
 // ── 署名検証(LINEからの正規の送信か確認。他人のいたずらPOSTを弾く) ──
 async function verifySignature(req: Request, raw: string): Promise<boolean> {
   if (!CHANNEL_SECRET) {
-    console.error("[webhook] LINE_CHANNEL_SECRET 未設定(検証を省略・要設定)");
-    return true; // 設定されるまでは動かす(設定後は自動で厳格化)
+    console.error("[webhook] LINE_CHANNEL_SECRET 未設定 → 検証できないので拒否(fail-closed)");
+    return false; // 秘密が無ければ検証不能=全拒否(なりすましを通さない)
   }
   const sig = req.headers.get("x-line-signature") ?? "";
   if (!sig) return false;
