@@ -283,10 +283,10 @@ Deno.serve(async (req) => {
       if (!at) return json({ error: "unauthorized" }, 401);
       let uid = "";
       try {
-        const v = await fetch(
-          "https://api.line.me/oauth2/v2.1/verify?access_token=" +
-            encodeURIComponent(at)
-        );
+        // 注意: /verify は sub を返さない。本人ID(sub)は /userinfo(Bearer)で得る
+        const v = await fetch("https://api.line.me/oauth2/v2.1/userinfo", {
+          headers: { Authorization: `Bearer ${at}` },
+        });
         if (!v.ok) return json({ error: "invalid token" }, 401);
         const j = await v.json();
         uid = String(j.sub ?? "");
@@ -421,10 +421,10 @@ Deno.serve(async (req) => {
       if (!at) return json({ error: "bad payload" }, 400);
       let sub = "";
       try {
-        const v = await fetch(
-          "https://api.line.me/oauth2/v2.1/verify?access_token=" +
-            encodeURIComponent(at)
-        );
+        // 注意: /verify は sub を返さない。本人ID(sub)は /userinfo(Bearer)で得る
+        const v = await fetch("https://api.line.me/oauth2/v2.1/userinfo", {
+          headers: { Authorization: `Bearer ${at}` },
+        });
         if (!v.ok) return json({ error: "invalid token" }, 401);
         const j = await v.json();
         sub = String(j.sub ?? "");
