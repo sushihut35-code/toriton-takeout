@@ -496,6 +496,7 @@ function renderMenu() {
    カート
    ============================================ */
 const MAX_QTY = 10;
+let agreeConfirmed = false; // 同意モーダルで「同意して注文する」が押されたか
 
 function addToCart(id) {
   const item = ITEM_INDEX.get(id);
@@ -579,13 +580,12 @@ function closeCart() {
 async function submitOrder() {
   if (cart.size === 0) return;
 
-  // 混雑時の時間調整へのお同意確認
-  if (!$('agree-time') || !$('agree-time').checked) {
-    alert(
-      'ご注文の前に、受取時間が前後する場合がある旨の同意チェックをお願いいたします'
-    );
+  // 同意モーダル(「同意して注文する」で再挑戦した時だけ通す)
+  if (!agreeConfirmed) {
+    $('agree-backdrop').hidden = false;
     return;
   }
+  agreeConfirmed = false;
 
   // お名前(本名)の入力確認
   const customerName = $('name-input').value.trim();
@@ -775,6 +775,14 @@ document.addEventListener('click', (ev) => {
 $('cart-bar-btn').addEventListener('click', openCart);
 $('close-cart').addEventListener('click', closeCart);
 $('submit-btn').addEventListener('click', submitOrder);
+$('agree-ok').addEventListener('click', () => {
+  $('agree-backdrop').hidden = true;
+  agreeConfirmed = true;
+  submitOrder();
+});
+$('agree-cancel').addEventListener('click', () => {
+  $('agree-backdrop').hidden = true;
+});
 $('done-close').addEventListener('click', () => {
   $('done-backdrop').hidden = true;
 });

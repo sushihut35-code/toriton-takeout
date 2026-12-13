@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>鳥とん 持ち帰り注文</title>
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 <header class="header">
@@ -59,12 +59,21 @@
       <input id="phone-input" type="tel" inputmode="tel" maxlength="15" placeholder="090-1234-5678">
     </label>
     <div class="sheet__total"><span>合計</span><span id="sheet-total">¥0</span></div>
-    <label class="consent">
-      <input type="checkbox" id="agree-time">
-      <span>混雑などにより受取時間が前後する場合があります。時間調整のご連絡をLINEトークで行うことに同意します</span>
-    </label>
     <button id="submit-btn" class="btn-primary">注文を確定する</button>
     <button id="close-cart" class="btn-ghost">メニューに戻る</button>
+  </div>
+</div>
+
+<!-- 同意モーダル(注文を確定するを押した時に出る) -->
+<div id="agree-backdrop" class="sheet-backdrop" hidden>
+  <div class="sheet agree">
+    <div class="done__icon">⏰</div>
+    <div class="done__title">受取時間について</div>
+    <p class="done__note">混雑などにより受取時間が前後する場合があります。<br>時間調整のご連絡をLINEトークで行う事に同意します。</p>
+    <div class="agree__btns">
+      <button id="agree-cancel" class="btn-ghost">戻る</button>
+      <button id="agree-ok" class="btn-primary">同意して注文する</button>
+    </div>
   </div>
 </div>
 

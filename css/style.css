@@ -472,6 +472,15 @@ body {
   padding: 8px 0;
 }
 
+/* ── 同意モーダル(注文を確定するを押した時に出る) ── */
+.agree__btns {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+.agree__btns .btn-primary { flex: 2; }
+.agree__btns .btn-ghost { flex: 1; }
+
 /* ── 時間調整へのお同意 ── */
 .consent {
   display: flex;
