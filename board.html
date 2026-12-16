@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>鳥とん 受注ボード</title>
-<link rel="stylesheet" href="css/board.css?v=13">
+<link rel="stylesheet" href="css/board.css?v=14">
 <link rel="manifest" href="manifest-board.json">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#17130f">
@@ -62,7 +62,10 @@
   <details class="b-details" id="menu-details">
     <summary>📝 メニュー管理 <span id="menu-summary"></span></summary>
     <div class="menu-wrap">
-      <div id="menu-panel"></div>
+      <details class="b-details menu-list-details">
+        <summary>既存メニュー一覧</summary>
+        <div id="menu-panel"></div>
+      </details>
       <div class="menu-edit-form">
         <div class="holiday-label">項目の追加(✏️を押すとここで編集にもなる):</div>
         <select id="menu-cat"></select>

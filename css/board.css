@@ -464,6 +464,12 @@ body {
   border-color: var(--new);
   color: #ffb3b3;
 }
+.menu-list-details {
+  margin-bottom: 10px;
+}
+.menu-list-details #menu-panel {
+  padding-bottom: 10px;
+}
 .menu-edit-form {
   margin-top: 14px;
   display: flex;
