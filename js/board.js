@@ -415,6 +415,23 @@ async function deleteSpecialHours(dateIso) {
 }
 
 /* ── メニュー管理パネル ── */
+
+// カテゴリselectの埋め込み(注文ポーリングで毎回呼ばれるので選択中の値は消さない)
+function fillCategorySelect(cats) {
+  const sel = $('menu-cat');
+  const keep = sel.value;
+  sel.innerHTML =
+    '<option value="">カテゴリを選択</option>' +
+    cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('') +
+    '<option value="__new__">＋ 新しいカテゴリ…</option>';
+  if (keep && keep !== '__new__' && ![...sel.options].some((o) => o.value === keep)) {
+    const opt = document.createElement('option');
+    opt.value = keep;
+    opt.textContent = keep + '(未保存)';
+    sel.insertBefore(opt, sel.querySelector('option[value="__new__"]'));
+  }
+  sel.value = keep || '';
+}
 function renderMenuPanel() {
   const cats = [];
   const map = new Map();
@@ -452,9 +469,7 @@ function renderMenuPanel() {
         .join('')
     : '<span class="holiday-empty">メニューがまだありません</span>';
 
-  $('cat-list').innerHTML = cats
-    .map((c) => `<option value="${esc(c)}"></option>`)
-    .join('');
+  fillCategorySelect(cats);
   $('menu-summary').textContent = `─ ${menuItems.length}品目`;
 }
 
@@ -989,6 +1004,20 @@ $('res-add-btn').addEventListener('click', addReservation);
 $('sh-save-btn').addEventListener('click', saveSpecialHours);
 $('menu-save-btn').addEventListener('click', menuSave);
 $('menu-cancel-btn').addEventListener('click', menuEditReset);
+$('menu-cat').addEventListener('change', () => {
+  const sel = $('menu-cat');
+  if (sel.value !== '__new__') return;
+  const name = (prompt('新しいカテゴリ名を入力してください') || '').trim();
+  if (name) {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    sel.insertBefore(opt, sel.querySelector('option[value="__new__"]'));
+    sel.value = name;
+  } else {
+    sel.value = '';
+  }
+});
 
 $('settings-btn').addEventListener('click', () => {
   $('settings-overlay').hidden = false;

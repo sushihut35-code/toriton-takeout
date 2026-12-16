@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>鳥とん 受注ボード</title>
-<link rel="stylesheet" href="css/board.css?v=12">
+<link rel="stylesheet" href="css/board.css?v=13">
 <link rel="manifest" href="manifest-board.json">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <meta name="theme-color" content="#17130f">
@@ -65,8 +65,7 @@
       <div id="menu-panel"></div>
       <div class="menu-edit-form">
         <div class="holiday-label">項目の追加(✏️を押すとここで編集にもなる):</div>
-        <input id="menu-cat" list="cat-list" placeholder="カテゴリ(例:炭火焼き)">
-        <datalist id="cat-list"></datalist>
+        <select id="menu-cat"></select>
         <input id="menu-name" placeholder="品名(例:手羽先唐揚げ 500g)">
         <input id="menu-price" type="number" inputmode="numeric" placeholder="価格(円)">
         <input id="menu-options" placeholder="オプション(例:柚子胡椒=50 複数は「、」区切り・無ければ空欄)">
@@ -193,6 +192,6 @@
 
 <script src="js/config.js?v=8"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/board.js?v=18"></script>
+<script src="js/board.js?v=19"></script>
 </body>
 </html>

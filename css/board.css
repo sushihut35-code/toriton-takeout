@@ -471,7 +471,8 @@ body {
   gap: 8px;
   max-width: 420px;
 }
-.menu-edit-form input {
+.menu-edit-form input,
+.menu-edit-form select {
   background: #1c1610;
   border: 1.5px solid var(--line);
   border-radius: 8px;
