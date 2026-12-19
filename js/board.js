@@ -1019,6 +1019,11 @@ $('menu-cat').addEventListener('change', () => {
   }
 });
 
+$('repw-btn').addEventListener('click', () => {
+  if (!confirm('合言葉を入れ直します。よろしいですか?')) return;
+  localStorage.removeItem('toriton_board_pw');
+  location.reload();
+});
 $('settings-btn').addEventListener('click', () => {
   $('settings-overlay').hidden = false;
   updatePushStatus();
