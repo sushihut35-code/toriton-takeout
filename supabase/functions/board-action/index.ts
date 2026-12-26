@@ -149,6 +149,12 @@ async function webPushAll(
   return sent;
 }
 
+// 🔴 合言葉の総当たり対策用(IPごとの失敗カウント・簡易レート制限)
+const pwFailures = new Map<
+  string,
+  { count: number; firstFail: number; blockedUntil: number }
+>();
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -218,8 +224,40 @@ Deno.serve(async (req) => {
     action === "my_last_order" ||
     action === "order_create";
   const boardPassword = Deno.env.get("BOARD_PASSWORD") ?? "";
-  if (!isPublicAction && (!boardPassword || password !== boardPassword)) {
-    return json({ error: "unauthorized" }, 401);
+  if (!isPublicAction) {
+    // 🔴 合言葉の総当たり対策(簡易レート制限):
+    // 同一IPから10分以内に5回失敗→10分間そのIPを拒否。
+    // 注意: Edge Functionsのインスタンス内メモリなので完璧ではないが、ゼロより遥かにマシ
+    const clientIp =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+    const now = Date.now();
+    const entry = pwFailures.get(clientIp);
+    if (entry && entry.blockedUntil > now) {
+      return json(
+        { error: "too many attempts. try again later" },
+        429
+      );
+    }
+    if (!boardPassword || password !== boardPassword) {
+      const cur = entry && now - entry.firstFail < 600000 ? entry : null;
+      const count = (cur?.count ?? 0) + 1;
+      if (count >= 5) {
+        pwFailures.set(clientIp, {
+          count,
+          firstFail: cur?.firstFail ?? now,
+          blockedUntil: now + 600000,
+        });
+      } else {
+        pwFailures.set(clientIp, {
+          count,
+          firstFail: cur?.firstFail ?? now,
+          blockedUntil: 0,
+        });
+      }
+      return json({ error: "unauthorized" }, 401);
+    }
+    // 成功したらカウントをクリア
+    if (entry) pwFailures.delete(clientIp);
   }
 
   switch (action) {
@@ -297,17 +335,51 @@ Deno.serve(async (req) => {
       const name = String(payload.customer_name ?? "").trim();
       const phone = String(payload.phone ?? "").trim() || null;
       const pickupAt = new Date(String(payload.pickup_at ?? ""));
-      const items = Array.isArray(payload.items) ? payload.items : [];
-      const total = Number(payload.total);
+      const rawItems = Array.isArray(payload.items) ? payload.items : [];
       if (
         !name ||
         isNaN(pickupAt.getTime()) ||
-        items.length === 0 ||
-        !Number.isInteger(total) ||
-        total <= 0
+        rawItems.length === 0 ||
+        rawItems.length > 50
       ) {
         return json({ error: "bad payload" }, 400);
       }
+      // 🔴 金額のサーバー側検証(なりすまし金額改ざん防止):
+      // クライアント申告のprice/totalは信用せず、menu_itemsの価格で再計算する
+      const { data: menuRows, error: menuErr } = await db
+        .from("menu_items")
+        .select("name,price,available");
+      if (menuErr) {
+        return json({ error: "menu lookup failed" }, 500);
+      }
+      const menuMap = new Map<string, any>();
+      for (const m of menuRows ?? []) {
+        menuMap.set(String(m.name).trim(), m);
+      }
+      const verifiedItems: { name: string; price: number; qty: number }[] = [];
+      let serverTotal = 0;
+      for (const it of rawItems) {
+        const iname = String(it?.name ?? "").trim();
+        const qty = Number(it?.qty);
+        if (!iname || !Number.isInteger(qty) || qty < 1 || qty > 99) {
+          return json({ error: "bad payload" }, 400);
+        }
+        const menu = menuMap.get(iname);
+        if (!menu) {
+          return json({ error: `menu item not found: ${iname}` }, 400);
+        }
+        if (!menu.available) {
+          return json({ error: `sold out: ${iname}` }, 400);
+        }
+        const price = Number(menu.price);
+        verifiedItems.push({ name: iname, price, qty });
+        serverTotal += price * qty;
+      }
+      if (serverTotal <= 0 || serverTotal > 10000000) {
+        return json({ error: "invalid total" }, 400);
+      }
+      const total = serverTotal;
+      const items = verifiedItems;
       // 要注意台帳の照合(ブロック中なら拒否)
       if (uid) {
         const { data: c } = await db
